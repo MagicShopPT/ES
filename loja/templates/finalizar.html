@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "componentes.html" import csrf, line_table %}
+{% block title %}Finalizar encomenda{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('shop.cart') }}">Carrinho</a></nav>
+<header class="page-heading">
+  <h1>Finalizar encomenda</h1>
+  <p>Reveja os artigos antes de confirmar a encomenda de {{ g.user.email }}.</p>
+</header>
+<div class="checkout-layout">
+  {{ line_table(lines) }}
+  <aside class="summary">
+    <h2>Resumo</h2>
+    <p class="total-row"><span>Total</span><strong>{{ total | euros }}</strong></p>
+    <p class="hint">Após a confirmação, a encomenda fica pendente.</p>
+    <form method="post">
+      {{ csrf() }}
+      <input type="hidden" name="confirmacao" value="{{ confirmation }}">
+      <button class="button" type="submit">Confirmar encomenda sem pagamento online</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

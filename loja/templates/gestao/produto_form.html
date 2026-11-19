@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "componentes.html" import activation, csrf, field_error, form_error, invalid, product_image %}
+{% block title %}{{ 'Editar produto' if existing else 'Novo produto' }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  <a href="{{ url_for('admin.dashboard') }}">Gestão</a><a href="{{ url_for('admin.product_list') }}">Produtos</a>
+</nav>
+<section class="form-page">
+  <header class="page-heading"><h1>{{ 'Editar produto' if existing else 'Novo produto' }}</h1></header>
+  {% if categories %}
+  <form class="form-panel" method="post" enctype="multipart/form-data">
+    {{ csrf() }}
+    {{ form_error(error) }}
+    {% if existing %}<input type="hidden" name="revisao" value="{{ values.revisao|default(existing.revisao) }}">{% endif %}
+    <label for="nome">Nome</label>
+    <input id="nome" name="nome" value="{{ values.nome|default('') }}" maxlength="120" required{{ invalid(error, 'nome') }}>
+    {{ field_error(error, 'nome') }}
+    <label for="descricao">Descrição</label>
+    <textarea id="descricao" name="descricao" rows="4" maxlength="2000"{{ invalid(error, 'descricao') }}>{{ values.descricao|default('') }}</textarea>
+    {{ field_error(error, 'descricao') }}
+    <label for="categoria_id">Categoria</label>
+    <select id="categoria_id" name="categoria_id" required{{ invalid(error, 'categoria_id') }}>
+      <option value="">Selecione uma categoria</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}"{% if category.id|string == values.categoria_id|default('')|string %} selected{% endif %}>{{ category.nome }}{{ ' (inativa)' if not category.ativo }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(error, 'categoria_id') }}
+    <div class="form-grid">
+      <div>
+        <label for="preco">Preço em euros</label>
+        <input id="preco" name="preco" inputmode="decimal" value="{{ values.preco|default('') }}" placeholder="24,90" maxlength="9" required{{ invalid(error, 'preco') }}>
+        {{ field_error(error, 'preco') }}
+      </div>
+      <div>
+        <label for="stock">Stock</label>
+        <input id="stock" name="stock" type="number" min="0" max="1000000000" step="1" value="{{ values.stock|default(0) }}" required{{ invalid(error, 'stock') }}>
+        {{ field_error(error, 'stock') }}
+      </div>
+    </div>
+    {% if existing and existing.imagem %}{{ product_image(existing, 'form-photo') }}{% endif %}
+    <label for="imagem">{{ 'Substituir imagem' if existing and existing.imagem else 'Imagem' }}</label>
+    <input id="imagem" name="imagem" type="file" accept=".jpg,.jpeg,.png,.webp"{{ invalid(error, 'imagem') }}>
+    <p class="hint">JPEG, PNG ou WebP. O formulário completo pode ter até 5 MB.</p>
+    {{ field_error(error, 'imagem') }}
+    {{ activation(existing, values, error, 'Produto ativo') }}
+    <button class="button" type="submit">Guardar produto</button>
+  </form>
+  {% else %}
+    <div class="empty"><p>Crie ou ative uma categoria para poder inserir produtos.</p><a class="button" href="{{ url_for('admin.category_list') }}">Gerir categorias</a></div>
+  {% endif %}
+</section>
+{% endblock %}

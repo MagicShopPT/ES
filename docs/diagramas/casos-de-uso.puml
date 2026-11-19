@@ -1,0 +1,49 @@
+@startuml
+title Premodern Portugal — Casos de uso
+left to right direction
+
+actor Visitante
+actor "Pessoa que acede à loja" as Pessoa
+actor Comprador
+actor Administrador
+actor Root
+actor "Operador local" as Operador
+
+Pessoa <|-- Visitante
+Pessoa <|-- Comprador
+Pessoa <|-- Administrador
+Administrador <|-- Root
+
+rectangle "Loja Premodern Portugal" {
+  usecase "Consultar catálogo, categorias\ne produtos" as Catalogo
+  usecase "Adicionar, atualizar e remover\nartigos do carrinho" as Carrinho
+  usecase "Registar conta de comprador" as Registo
+  usecase "Iniciar sessão" as Entrar
+  usecase "Terminar sessão" as Sair
+  usecase "Confirmar encomenda\nsem pagamento online" as Confirmar
+  usecase "Consultar histórico e detalhe\ndas próprias encomendas" as Historico
+  usecase "Gerir categorias" as Categorias
+  usecase "Gerir produtos, preços,\nstock e imagens" as Produtos
+  usecase "Consultar encomendas e\natualizar o estado" as Encomendas
+  usecase "Gerir contas de administrador" as Contas
+  usecase "Inicializar base de dados" as Init
+  usecase "Carregar catálogo de demonstração" as Demo
+  usecase "Criar conta Root única" as CriarRoot
+}
+
+Pessoa --> Catalogo
+Pessoa --> Carrinho
+Visitante --> Registo
+Visitante --> Entrar
+Comprador --> Sair
+Comprador --> Confirmar
+Comprador --> Historico
+Administrador --> Sair
+Administrador --> Categorias
+Administrador --> Produtos
+Administrador --> Encomendas
+Root --> Contas
+Operador --> Init
+Operador --> Demo
+Operador --> CriarRoot
+@enduml

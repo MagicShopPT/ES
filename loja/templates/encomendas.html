@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Gestão de encomendas' if admin_view else 'As minhas encomendas' }}{% endblock %}
+{% block content %}
+{% if admin_view %}<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>{% endif %}
+<header class="page-heading">
+  <h1>{{ 'Gestão de encomendas' if admin_view else 'As minhas encomendas' }}</h1>
+</header>
+{% if orders %}
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr><th scope="col">Encomenda</th>{% if admin_view %}<th scope="col">Comprador</th>{% endif %}<th scope="col">Data</th><th scope="col">Estado</th><th scope="col">Total</th></tr>
+    </thead>
+    <tbody>
+      {% for order in orders %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('admin.order_detail' if admin_view else 'shop.order_detail', order_id=order.id) }}">Encomenda #{{ order.id }}</a></th>
+          {% if admin_view %}<td>{{ order.email }}</td>{% endif %}
+          <td><time datetime="{{ order.criada_em }}">{{ order.criada_em | data_utc }}</time></td>
+          <td><span class="status state-{{ order.estado }}">{{ order_labels[order.estado] }}</span></td>
+          <td>{{ order.total_centimos | euros }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="empty">{{ 'Ainda não existem encomendas.' if admin_view else 'Ainda não tem encomendas.' }}</p>
+{% endif %}
+{% endblock %}

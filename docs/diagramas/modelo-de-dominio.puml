@@ -1,0 +1,60 @@
+@startuml
+title Premodern Portugal — Modelo de domínio
+hide methods
+
+class Utilizador {
+  e-mail
+  perfil: Perfil
+  ativo
+}
+enum Perfil {
+  Root
+  Administrador
+  Comprador
+}
+
+class Categoria {
+  nome
+  descrição
+  ativo
+}
+class Produto {
+  nome
+  descrição
+  preço em cêntimos
+  stock
+  imagem
+  ativo
+}
+class Carrinho <<sessão Flask>>
+class "Artigo do carrinho" as Artigo {
+  quantidade
+}
+class Encomenda {
+  identificador
+  data
+  estado: Estado
+  total em cêntimos
+}
+enum Estado {
+  Pendente
+  Em preparação
+  Enviada
+  Cancelada
+}
+class "Linha de encomenda" as Linha {
+  nome histórico do produto
+  quantidade
+  preço unitário histórico em cêntimos
+  subtotal em cêntimos
+}
+
+Utilizador --> Perfil
+Categoria "1" -- "0..*" Produto
+Carrinho "1" *-- "0..*" Artigo
+Artigo "0..*" --> "1" Produto
+Utilizador "1" -- "0..*" Encomenda : comprador
+Encomenda "1" *-- "1..*" Linha
+Linha "0..*" --> "1" Produto
+Encomenda --> Estado
+@enduml

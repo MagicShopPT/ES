@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Painel de gestão{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">{{ 'Root' if g.user.perfil == 'root' else 'Administrador' }}</p>
+  <h1>Painel de gestão</h1>
+  <p>{{ g.user.email }}</p>
+</header>
+<div class="management-grid">
+  <a href="{{ url_for('admin.category_list') }}"><h2>Categorias</h2><p>Organize o catálogo e escolha as categorias visíveis.</p></a>
+  <a href="{{ url_for('admin.product_list') }}"><h2>Produtos</h2><p>Atualize artigos, imagens, preços e stock.</p></a>
+  <a href="{{ url_for('admin.order_list') }}"><h2>Encomendas</h2><p>Consulte os pedidos e acompanhe o seu estado.</p></a>
+  {% if g.user.perfil == 'root' %}
+  <a href="{{ url_for('admin.administrator_list') }}"><h2>Administradores</h2><p>Crie contas e faça a gestão dos acessos à loja.</p></a>
+  {% endif %}
+</div>
+{% endblock %}

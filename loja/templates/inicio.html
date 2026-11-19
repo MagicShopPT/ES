@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "componentes.html" import product_cards %}
+{% block title %}Loja{% endblock %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> Loja da comunidade</p>
+    <h1 id="hero-title">Premodern <em>Portugal</em></h1>
+    <p>Roupa e acessórios para os encontros, as partidas e a comunidade Premodern.</p>
+    <a class="button" href="{{ url_for('shop.catalog') }}">Explorar o catálogo</a>
+  </div>
+  <img class="hero-photo" src="{{ url_for('static', filename='img/colecao.webp') }}"
+       alt="T-shirt, boné, pin e tapete de jogo com emblemas da coleção de demonstração"
+       width="1536" height="1024" fetchpriority="high">
+</section>
+
+{% if categories %}
+<nav class="collection-nav" aria-label="Categorias">
+  <span>Categorias</span>
+  {% for category in categories %}
+    <a href="{{ url_for('shop.catalog', categoria=category.id) }}">{{ category.nome }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<section class="featured" aria-labelledby="featured-heading">
+  <div class="section-heading">
+    <h2 id="featured-heading">Em destaque</h2>
+    <a class="button secondary" href="{{ url_for('shop.catalog') }}">Ver todos os produtos</a>
+  </div>
+  {% if products %}{{ product_cards(products) }}{% else %}<p class="empty">Ainda não há produtos disponíveis.</p>{% endif %}
+</section>
+{% endblock %}

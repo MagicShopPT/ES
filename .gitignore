@@ -24,3 +24,6 @@ Thumbs.db
 
 # Configurações locais do VS Code
 .vscode/
+
+# Ficheiros temporários dos testes
+.test_temp/

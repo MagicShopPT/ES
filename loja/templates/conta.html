@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "componentes.html" import csrf, email_field, password_fields, form_error %}
+{% block title %}{{ 'Criar conta' if register else 'Iniciar sessão' }}{% endblock %}
+{% block content %}
+<section class="form-page account-page">
+  <header class="page-heading">
+    <p class="eyebrow">Conta Premodern Portugal</p>
+    <h1>{{ 'Criar conta' if register else 'Iniciar sessão' }}</h1>
+    {% if destination %}<p>Entre com uma conta de comprador para confirmar a encomenda.</p>{% endif %}
+  </header>
+  <form class="form-panel" method="post">
+    {{ csrf() }}
+    {{ form_error(error) }}
+    {{ email_field(email, error) }}
+    {% if register %}
+      {{ password_fields(error) }}
+    {% else %}
+      <label for="password">Palavra-passe</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    {% endif %}
+    <button class="button" type="submit">{{ 'Criar conta' if register else 'Entrar' }}</button>
+  </form>
+  {% if register %}
+    <p class="account-switch">Já tem conta? <a href="{{ url_for('shop.login', destino=destination) }}">Inicie sessão</a>.</p>
+  {% else %}
+    <p class="account-switch">Ainda não tem conta? <a href="{{ url_for('shop.register', destino=destination) }}">Crie uma conta de comprador</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

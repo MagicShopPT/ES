@@ -1,0 +1,77 @@
+@startuml
+title Premodern Portugal — Modelo entidade-relação SQLite
+hide circle
+skinparam linetype ortho
+
+entity utilizadores {
+  * id : INTEGER <<PK>>
+  --
+  email : TEXT <<UNIQUE>>
+  password_hash : TEXT
+  perfil : TEXT
+  ativo : INTEGER
+  versao_sessao : INTEGER
+}
+
+entity categorias {
+  * id : INTEGER <<PK>>
+  --
+  nome : TEXT <<UNIQUE>>
+  descricao : TEXT
+  ativo : INTEGER
+}
+
+entity produtos {
+  * id : INTEGER <<PK>>
+  --
+  categoria_id : INTEGER <<FK>>
+  nome : TEXT
+  descricao : TEXT
+  preco_centimos : INTEGER
+  stock : INTEGER
+  imagem : TEXT
+  ativo : INTEGER
+  revisao : INTEGER
+}
+
+entity encomendas {
+  * id : INTEGER <<PK>>
+  --
+  comprador_id : INTEGER <<FK>>
+  criada_em : TEXT
+  estado : TEXT
+  total_centimos : INTEGER
+  token_confirmacao : TEXT
+}
+
+entity linhas_encomenda {
+  * encomenda_id : INTEGER <<PK/FK>>
+  * produto_id : INTEGER <<PK/FK>>
+  --
+  nome_produto : TEXT
+  quantidade : INTEGER
+  preco_unitario_centimos : INTEGER
+  subtotal_centimos : INTEGER <<GERADA>>
+}
+
+entity cargas_demo {
+  * versao : INTEGER <<PK>>
+}
+
+categorias ||--o{ produtos
+utilizadores ||--o{ encomendas
+encomendas ||--o{ linhas_encomenda
+produtos ||--o{ linhas_encomenda
+
+note right of utilizadores
+  Índice único parcial
+  para perfil root.
+end note
+note right of produtos
+  UNIQUE (categoria_id, nome)
+end note
+note right of encomendas
+  UNIQUE (comprador_id, token_confirmacao)
+  O serviço confirma pelo menos uma linha.
+end note
+@enduml

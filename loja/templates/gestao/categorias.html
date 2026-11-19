@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Gestão de categorias{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
+<header class="page-heading section-heading">
+  <h1>Gestão de categorias</h1>
+  <a class="button" href="{{ url_for('admin.category_form') }}">Nova categoria</a>
+</header>
+{% if categories %}
+<div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th scope="col">Nome</th><th scope="col">Descrição</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
+    <tbody>
+      {% for category in categories %}
+      <tr>
+        <th scope="row">{{ category.nome }}</th><td>{{ category.descricao }}</td>
+        <td><span class="status {{ 'active-status' if category.ativo else 'muted-status' }}">{{ 'Ativa' if category.ativo else 'Inativa' }}</span></td>
+        <td><a href="{{ url_for('admin.category_form', category_id=category.id) }}" aria-label="Editar {{ category.nome }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="empty">Ainda não existem categorias.</p>
+{% endif %}
+{% endblock %}

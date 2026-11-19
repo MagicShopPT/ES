@@ -1,0 +1,191 @@
+import io
+import re
+from pathlib import Path
+
+from PIL import Image
+
+from loja import accounts, services
+
+
+def hidden(response, field="csrf_token"):
+    assert response.status_code == 200
+    return re.search(rf'name="{field}" value="([^"]+)"', response.get_data(as_text=True)).group(1)
+
+
+def form(client, path, **data):
+    return client.post(path, data={"csrf_token": hidden(client.get(path)), **data})
+
+
+def login(client, email, password, path="/entrar"):
+    return form(client, path, email=email, password=password)
+
+
+def register(client, email, password, path="/registo", **extra):
+    return form(client, path, email=email, password=password, confirmation=password, **extra)
+
+
+def test_paginas_publicas_e_filtros(client):
+    assert "Em destaque" in client.get("/").get_data(as_text=True)
+    catalog = client.get("/catalogo")
+    assert catalog.status_code == 200
+    assert catalog.get_data(as_text=True).count('class="product-card"') == 12
+    filtered = client.get("/catalogo?categoria=2")
+    assert filtered.get_data(as_text=True).count('class="product-card"') == 2
+    assert "Boné Estrela do Norte" in filtered.get_data(as_text=True)
+    assert "24,90 €" in client.get("/produtos/1").get_data(as_text=True)
+    assert client.get("/produtos/9999").status_code == 404
+    assert client.get("/produtos/9999999999999999999").status_code == 404
+    assert client.get("/catalogo?categoria=9999999999999999999").status_code == 404
+    assert client.get("/static/css/loja.css").status_code == 200
+    assert client.get("/static/img/colecao.webp").status_code == 200
+
+
+def test_percurso_do_comprador_e_historico_privado(app, client, password):
+    detail = client.get("/produtos/1")
+    csrf = hidden(detail)
+    invalid = client.post("/carrinho/adicionar/1", data={"csrf_token": csrf, "quantidade": "2.5"})
+    assert invalid.status_code == 422
+    assert 'id="quantidade-erro"' in invalid.get_data(as_text=True)
+    response = client.post("/carrinho/adicionar/1", data={"csrf_token": csrf, "quantidade": 2})
+    assert response.status_code == 303
+    assert "49,80 €" in client.get("/carrinho").get_data(as_text=True)
+
+    assert "/entrar?destino=finalizar" in client.get("/finalizar").location
+    assert client.post("/finalizar", data={"csrf_token": csrf}).status_code == 403
+    response = register(client, "comprador@example.test", password, "/registo?destino=finalizar", perfil="root")
+    assert "/entrar?destino=finalizar" in response.location
+    assert login(client, "comprador@example.test", password, path="/entrar?destino=finalizar").location == "/finalizar"
+    review = client.get("/finalizar")
+    assert "Confirmar encomenda sem pagamento online" in review.get_data(as_text=True)
+    confirmation = hidden(review, "confirmacao")
+    data = {"csrf_token": hidden(review), "confirmacao": confirmation}
+    order = client.post("/finalizar", data=data)
+    assert order.location == "/encomendas/1"
+    assert client.post("/finalizar", data=data).location == order.location
+    detail = client.get(order.location).get_data(as_text=True)
+    assert "Pendente" in detail
+    assert "49,80 €" in detail
+    assert "Encomenda #1" in client.get("/encomendas").get_data(as_text=True)
+    assert "O seu carrinho está vazio." in client.get("/carrinho").get_data(as_text=True)
+    assert client.get("/gestao/").status_code == 403
+    assert client.post("/sair", data={"csrf_token": hidden(client.get("/"))}).status_code == 303
+    assert client.get("/encomendas/1").location == "/entrar"
+
+    other = app.test_client()
+    assert register(other, "outro@example.test", password).status_code == 303
+    assert login(other, "outro@example.test", password).status_code == 303
+    assert other.get("/encomendas/1").status_code == 404
+    with app.app_context():
+        assert len(services.orders()) == 1
+        assert accounts.authenticate("comprador@example.test", password)["perfil"] == accounts.BUYER
+
+
+def test_edicao_remocao_e_protecao_csrf(client):
+    assert client.post("/carrinho/adicionar/1", data={"quantidade": 1}).status_code == 400
+    assert client.post("/sair", data={"csrf_token": "inválido"}).status_code == 400
+    assert client.get("/sair").status_code == 405
+    csrf = hidden(client.get("/produtos/1"))
+    assert client.post("/carrinho/adicionar/1", data={"csrf_token": csrf, "quantidade": 1}).status_code == 303
+    response = client.post("/carrinho/1", data={"csrf_token": csrf, "acao": "atualizar", "quantidade": 3})
+    assert response.status_code == 303
+    assert "74,70 €" in client.get("/carrinho").get_data(as_text=True)
+    response = client.post("/carrinho/1", data={"csrf_token": csrf, "acao": "remover", "quantidade": ""})
+    assert response.status_code == 303
+    assert "O seu carrinho está vazio." in client.get("/carrinho").get_data(as_text=True)
+
+
+def test_root_cli_e_permissoes_de_administracao(app, client, password):
+    runner = app.test_cli_runner()
+    result = runner.invoke(args=["create-root"], input=f"root@example.test\n{password}\n{password}\n")
+    assert result.exit_code == 0, result.output
+    assert password not in result.output
+    duplicate = runner.invoke(args=["create-root", "--email", "other@example.test"], input=f"{password}\n{password}\n")
+    assert duplicate.exit_code != 0
+    assert "Já existe uma conta Root" in duplicate.output
+    assert client.get("/gestao/administradores").location == "/entrar"
+    assert login(client, "root@example.test", password).location == "/gestao/"
+    assert client.get("/gestao/administradores").status_code == 200
+    assert client.get("/gestao/produtos").status_code == 200
+    assert client.get("/gestao/categorias").status_code == 200
+    assert client.get("/gestao/encomendas").status_code == 200
+    response = form(client, "/gestao/administradores/novo", email="admin@example.test",
+                    password=password, confirmation=password)
+    assert response.location == "/gestao/administradores"
+    assert client.get("/gestao/administradores/1").status_code == 404
+
+    admin = app.test_client()
+    assert login(admin, "admin@example.test", password).location == "/gestao/"
+    assert admin.get("/gestao/produtos").status_code == 200
+    assert admin.get("/gestao/administradores").status_code == 403
+    assert admin.post("/gestao/administradores/novo", data={"csrf_token": hidden(admin.get("/gestao/produtos"))}).status_code == 403
+
+    edit = "/gestao/administradores/2"
+    response = form(client, edit, email="admin@example.test")
+    assert response.status_code == 422
+    assert "Confirme a desativação" in response.get_data(as_text=True)
+    assert form(client, edit, email="admin@example.test", confirmar="1").status_code == 303
+    assert admin.get("/gestao/").location == "/entrar"
+    assert login(admin, "admin@example.test", password).status_code == 422
+    assert form(client, edit, email="operador@example.test", ativo="1").status_code == 303
+    assert login(admin, "operador@example.test", password).status_code == 303
+
+
+def test_gestao_de_catalogo_e_upload_real(app, client, password):
+    with app.app_context():
+        root = accounts.create_root("root@example.test", password)
+        accounts.save_administrator(root, "admin@example.test", password)
+    assert login(client, "admin@example.test", password).status_code == 303
+    category = form(client, "/gestao/categorias/nova", nome="Dados", descricao="Acessórios de jogo", ativo="1")
+    assert category.location == "/gestao/categorias"
+    path = "/gestao/produtos/novo"
+    fields = {"nome": "Dado verde", "categoria_id": "7", "preco": "3,80", "stock": "9", "ativo": "1"}
+    invalid = form(client, path, imagem=(io.BytesIO(b"nao e uma imagem"), "foto.png"), **fields)
+    assert invalid.status_code == 422
+    assert 'id="imagem-erro"' in invalid.get_data(as_text=True)
+    picture = io.BytesIO()
+    Image.new("RGB", (12, 12), "olive").save(picture, "PNG")
+    picture.seek(0)
+    assert form(client, path, imagem=(picture, "../Dado.PNG"), **fields).location == "/gestao/produtos"
+    with app.app_context():
+        product = services.product(13)
+        filename = product["imagem"]
+        assert re.fullmatch(r"[0-9a-f]{32}\.webp", filename)
+        assert (Path(app.config["UPLOAD_FOLDER"]) / filename).is_file()
+        assert product["preco_centimos"] == 380
+
+    assert client.get(f"/imagens/{filename}").mimetype == "image/webp"
+    assert client.get("/catalogo?categoria=7").get_data(as_text=True).count('class="product-card"') == 1
+    assert client.get("/gestao/produtos/13").status_code == 200
+    change = fields | {"nome": "Dado de pedra", "preco": "4,50", "stock": "12", "revisao": "0"}
+    assert form(client, "/gestao/produtos/13", **change).location == "/gestao/produtos"
+    assert "4,50 €" in client.get("/produtos/13").get_data(as_text=True)
+    assert form(client, "/gestao/categorias/7", nome="Dados").status_code == 422
+    assert form(client, "/gestao/categorias/7", nome="Dados", confirmar="1").status_code == 303
+    assert client.get("/produtos/13").status_code == 404
+
+
+def test_gestao_de_encomendas_requer_confirmacao_para_cancelar(app, client, password):
+    with app.app_context():
+        root = accounts.create_root("root@example.test", password)
+        accounts.save_administrator(root, "admin@example.test", password)
+    assert register(client, "comprador@example.test", password).status_code == 303
+    assert login(client, "comprador@example.test", password).status_code == 303
+    csrf = hidden(client.get("/produtos/1"))
+    assert client.post("/carrinho/adicionar/1", data={"csrf_token": csrf, "quantidade": "2"}).status_code == 303
+    review = client.get("/finalizar")
+    assert client.post("/finalizar", data={
+        "csrf_token": hidden(review), "confirmacao": hidden(review, "confirmacao"),
+    }).status_code == 303
+
+    admin = app.test_client()
+    assert login(admin, "admin@example.test", password).status_code == 303
+    path = "/gestao/encomendas/1"
+    assert form(admin, path, estado="em_preparacao").status_code == 303
+    assert "Em preparação" in admin.get(path).get_data(as_text=True)
+    assert form(admin, path, estado="cancelada").status_code == 303
+    assert "Confirme que pretende cancelar" in admin.get(path).get_data(as_text=True)
+    assert form(admin, path, estado="cancelada", confirmar="1").status_code == 303
+    assert "Cancelada" in client.get("/encomendas/1").get_data(as_text=True)
+    assert form(admin, path, estado="cancelada", confirmar="1").status_code == 303
+    with app.app_context():
+        assert services.product(1)["stock"] == 18

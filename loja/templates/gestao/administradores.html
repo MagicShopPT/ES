@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Gestão de administradores{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
+<header class="page-heading section-heading">
+  <h1>Gestão de administradores</h1>
+  <a class="button" href="{{ url_for('admin.administrator_form') }}">Novo administrador</a>
+</header>
+{% if administrators %}
+<div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th scope="col">E-mail</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
+    <tbody>
+      {% for administrator in administrators %}
+      <tr>
+        <th scope="row">{{ administrator.email }}</th>
+        <td><span class="status {{ 'active-status' if administrator.ativo else 'muted-status' }}">{{ 'Ativo' if administrator.ativo else 'Inativo' }}</span></td>
+        <td><a href="{{ url_for('admin.administrator_form', user_id=administrator.id) }}" aria-label="Editar {{ administrator.email }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="empty">Ainda não existem administradores.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+@startuml
+title Premodern Portugal — Monólito modular
+left to right direction
+
+actor "Utilizador" as Pessoa
+actor "Operador local" as Operador
+
+rectangle "Aplicação Flask" {
+  package "Apresentação" {
+    component "routes.py\nadmin_routes.py" as Rotas
+    component "auth.py" as Sessao
+    component "templates/\nstatic/" as HTML
+    component "cli.py" as CLI
+  }
+  package "Lógica da aplicação" {
+    component "services.py" as Servicos
+    component "accounts.py" as Contas
+    component "validation.py" as Validacao
+    component "demo.py" as Demo
+    component "images.py" as Imagens
+  }
+  package "Persistência" {
+    component "repository.py" as Repo
+    component "database.py\nschema.sql" as BD
+  }
+}
+database "instance/loja.sqlite3" as SQLite
+folder "instance/imagens/" as Ficheiros
+Pessoa --> Rotas : HTTP
+Rotas --> HTML : renderização
+Rotas --> Sessao : sessão e permissões
+Rotas --> Servicos
+Rotas --> Contas
+Rotas --> Imagens : identificação do ficheiro
+Operador --> CLI : comandos Flask
+Operador --> BD : init-db (comando Flask)
+CLI --> Contas
+CLI --> Demo
+Sessao --> Contas
+Servicos --> Validacao
+Servicos --> Contas
+Servicos --> Imagens
+Contas --> Validacao
+Servicos --> Repo
+Contas --> Repo
+Demo --> Repo
+Servicos --> BD : transações
+Contas --> BD : transações
+Demo --> BD : transação
+Repo --> BD
+BD --> SQLite
+Imagens --> Ficheiros : guardar imagens
+Rotas --> Ficheiros : servir imagens
+@enduml

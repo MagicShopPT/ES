@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "componentes.html" import product_image %}
+{% block title %}Gestão de produtos{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
+<header class="page-heading section-heading">
+  <h1>Gestão de produtos</h1>
+  <a class="button" href="{{ url_for('admin.product_form') }}">Novo produto</a>
+</header>
+{% if products %}
+<div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Preço</th><th scope="col">Stock</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
+    <tbody>
+      {% for product in products %}
+      <tr>
+        <th scope="row"><div class="table-product">{{ product_image(product, 'table-photo') }} {{ product.nome }}</div></th>
+        <td>{{ product.categoria_nome }}</td><td>{{ product.preco_centimos | euros }}</td><td>{{ product.stock }}</td>
+        <td><span class="status {{ 'active-status' if product.ativo and product.categoria_ativa else 'muted-status' }}">{{ 'Inativo' if not product.ativo else 'Categoria inativa' if not product.categoria_ativa else 'Ativo' }}</span></td>
+        <td><a href="{{ url_for('admin.product_form', product_id=product.id) }}" aria-label="Editar {{ product.nome }}">Editar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="empty">Ainda não existem produtos.</p>
+{% endif %}
+{% endblock %}

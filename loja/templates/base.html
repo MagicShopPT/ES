@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Loja{% endblock %} | Premodern Portugal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/loja.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="{{ url_for('shop.home') }}">
+        <span class="brand-emblem" aria-hidden="true">✦</span>
+        <span>Premodern <strong>Portugal</strong></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a href="{{ url_for('shop.home') }}"{% if request.endpoint == 'shop.home' %} aria-current="page"{% endif %}>Início</a>
+        <a href="{{ url_for('shop.catalog') }}"{% if request.endpoint == 'shop.catalog' %} aria-current="page"{% endif %}>Catálogo</a>
+        {% if g.user and g.user.perfil == 'comprador' %}
+          <a href="{{ url_for('shop.history') }}"{% if request.endpoint == 'shop.history' %} aria-current="page"{% endif %}>Encomendas</a>
+        {% elif g.user and g.user.perfil in staff_roles %}
+          <a href="{{ url_for('admin.dashboard') }}"{% if request.blueprint == 'admin' %} aria-current="page"{% endif %}>Gestão</a>
+        {% endif %}
+      </nav>
+      <div class="header-actions">
+        {% if g.user %}
+        <form action="{{ url_for('shop.logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="text-button" type="submit">Sair</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('shop.login') }}">Entrar</a>
+        {% endif %}
+        <a class="cart-link" href="{{ url_for('shop.cart') }}"{% if request.endpoint == 'shop.cart' %} aria-current="page"{% endif %}>Carrinho <span>{{ cart_count }}</span></a>
+      </div>
+    </div>
+  </header>
+  <main id="conteudo" class="wrap main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span class="footer-brand">✦ &nbsp; Premodern Portugal</span>
+      <p>Loja de demonstração · Projeto académico</p>
+      <a href="{{ url_for('shop.catalog') }}">Ver catálogo</a>
+    </div>
+  </footer>
+</body>
+</html>

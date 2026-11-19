@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "componentes.html" import activation, csrf, field_error, form_error, invalid %}
+{% block title %}{{ 'Editar categoria' if existing else 'Nova categoria' }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  <a href="{{ url_for('admin.dashboard') }}">Gestão</a><a href="{{ url_for('admin.category_list') }}">Categorias</a>
+</nav>
+<section class="form-page">
+  <header class="page-heading"><h1>{{ 'Editar categoria' if existing else 'Nova categoria' }}</h1></header>
+  <form class="form-panel" method="post">
+    {{ csrf() }}
+    {{ form_error(error) }}
+    <label for="nome">Nome</label>
+    <input id="nome" name="nome" value="{{ values.nome|default('') }}" maxlength="80" required{{ invalid(error, 'nome') }}>
+    {{ field_error(error, 'nome') }}
+    <label for="descricao">Descrição</label>
+    <textarea id="descricao" name="descricao" rows="4" maxlength="2000"{{ invalid(error, 'descricao') }}>{{ values.descricao|default('') }}</textarea>
+    {{ field_error(error, 'descricao') }}
+    {{ activation(existing, values, error, 'Categoria ativa') }}
+    <p class="hint">Uma categoria inativa oculta os seus produtos do catálogo.</p>
+    <button class="button" type="submit">Guardar categoria</button>
+  </form>
+</section>
+{% endblock %}

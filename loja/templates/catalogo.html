@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "componentes.html" import product_cards %}
+{% block title %}Catálogo{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">Loja Premodern Portugal</p>
+  <h1>Catálogo</h1>
+</header>
+<nav class="filter-bar" aria-label="Filtrar produtos por categoria">
+  <a href="{{ url_for('shop.catalog') }}"{% if selected_category is none %} aria-current="page"{% endif %}>Todos</a>
+  {% for category in categories %}
+    <a href="{{ url_for('shop.catalog', categoria=category.id) }}"{% if category.id == selected_category %} aria-current="page"{% endif %}>{{ category.nome }}</a>
+  {% endfor %}
+</nav>
+{% if selected_category is not none %}
+  {% for category in categories if category.id == selected_category %}
+    {% if category.descricao %}<p class="category-copy">{{ category.descricao }}</p>{% endif %}
+  {% endfor %}
+{% endif %}
+{% if products %}
+  <h2 class="result-count">{{ products|length }} {{ 'produto' if products|length == 1 else 'produtos' }}</h2>
+  {{ product_cards(products) }}
+{% else %}
+  <p class="empty">De momento, não há produtos nesta seleção.</p>
+{% endif %}
+{% endblock %}

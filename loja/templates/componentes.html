@@ -1,0 +1,98 @@
+{% macro csrf() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% endmacro %}
+
+{% macro field_error(error, name) %}
+  {% if error and error.field == name %}
+    <p class="field-error" id="{{ name }}-erro" role="alert">{{ error }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro invalid(error, name) -%}
+  {%- if error and error.field == name %} aria-invalid="true" aria-describedby="{{ name }}-erro"{% endif -%}
+{%- endmacro %}
+
+{% macro form_error(error) %}
+  {% if error and not error.field %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% endmacro %}
+
+{% macro product_image(product, extra='') %}
+  {% if product.imagem and product.imagem.startswith('demo-') %}
+    <div class="product-image demo-image {{ product.imagem }} {{ extra }}" role="img" aria-label="Imagem de demonstração de {{ product.nome }}"></div>
+  {% elif product.imagem %}
+    <img class="product-image {{ extra }}" src="{{ url_for('shop.uploaded_image', name=product.imagem) }}" alt="{{ product.nome }}" loading="lazy">
+  {% else %}
+    <div class="product-image image-placeholder {{ extra }}"><span aria-hidden="true">✦</span>Imagem indisponível</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro product_cards(products) %}
+  <div class="product-grid">
+    {% for product in products %}
+      <article class="product-card">
+        <a class="product-link" href="{{ url_for('shop.product_detail', product_id=product.id) }}">
+          {{ product_image(product) }}
+          <div class="card-copy">
+            <p class="eyebrow">{{ product.categoria_nome }}</p>
+            <h3>{{ product.nome }}</h3>
+            <div class="product-meta">
+              <strong>{{ product.preco_centimos | euros }}</strong>
+              {% if not product.stock %}<span class="status muted-status">Esgotado</span>{% endif %}
+            </div>
+          </div>
+        </a>
+      </article>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro line_table(lines) %}
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th scope="col">Produto</th><th scope="col">Quantidade</th><th scope="col">Preço unitário</th><th scope="col">Subtotal</th></tr></thead>
+      <tbody>
+      {% for line in lines %}
+        {% if line.product is defined %}
+        <tr>
+          <th scope="row">{{ line.product.nome }}</th><td>{{ line.quantity }}</td>
+          <td>{{ line.product.preco_centimos | euros }}</td><td>{{ line.subtotal | euros }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <th scope="row">{{ line.nome_produto }}</th><td>{{ line.quantidade }}</td>
+          <td>{{ line.preco_unitario_centimos | euros }}</td><td>{{ line.subtotal_centimos | euros }}</td>
+        </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% macro activation(existing, values, error, label) %}
+  <div class="activation">
+    <label class="check-label"><input type="checkbox" name="ativo" value="1"{% if values.ativo %} checked{% endif %}> {{ label }}</label>
+    {% if existing and existing.ativo %}
+    <div class="deactivation">
+      <label class="check-label"><input type="checkbox" name="confirmar" value="1"{% if values.confirmar %} checked{% endif %}{{ invalid(error, 'confirmar') }}> Confirmo a desativação.</label>
+      {{ field_error(error, 'confirmar') }}
+    </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro email_field(email, error) %}
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" maxlength="254" required{{ invalid(error, 'email') }}>
+  {{ field_error(error, 'email') }}
+{% endmacro %}
+
+{% macro password_fields(error, optional=false) %}
+  <label for="password">{{ 'Nova palavra-passe' if optional else 'Palavra-passe' }}</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128"{% if not optional %} required{% endif %}{{ invalid(error, 'password') }}>
+  <p class="hint">{{ 'Deixe em branco para manter a palavra-passe atual.' if optional else 'Use pelo menos 12 caracteres.' }}</p>
+  {{ field_error(error, 'password') }}
+  <label for="confirmation">Repita a palavra-passe</label>
+  <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" maxlength="128"{% if not optional %} required{% endif %}{{ invalid(error, 'confirmation') }}>
+  {{ field_error(error, 'confirmation') }}
+{% endmacro %}

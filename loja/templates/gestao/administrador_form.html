@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "componentes.html" import activation, csrf, email_field, form_error, password_fields %}
+{% block title %}{{ 'Editar administrador' if existing else 'Novo administrador' }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  <a href="{{ url_for('admin.dashboard') }}">Gestão</a><a href="{{ url_for('admin.administrator_list') }}">Administradores</a>
+</nav>
+<section class="form-page">
+  <header class="page-heading"><h1>{{ 'Editar administrador' if existing else 'Novo administrador' }}</h1></header>
+  <form class="form-panel" method="post">
+    {{ csrf() }}
+    {{ form_error(error) }}
+    {{ email_field(values.email|default(''), error) }}
+    {{ password_fields(error, optional=existing is not none) }}
+    {% if existing %}{{ activation(existing, values, error, 'Conta ativa') }}{% endif %}
+    <button class="button" type="submit">Guardar administrador</button>
+  </form>
+</section>
+{% endblock %}

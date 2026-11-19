@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "componentes.html" import csrf, line_table %}
+{% block title %}Encomenda #{{ order.id }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  {% if admin_view %}<a href="{{ url_for('admin.dashboard') }}">Gestão</a>{% endif %}
+  <a href="{{ url_for('admin.order_list' if admin_view else 'shop.history') }}">Encomendas</a>
+</nav>
+<header class="page-heading">
+  <h1>Encomenda #{{ order.id }}</h1>
+  <p><time datetime="{{ order.criada_em }}">{{ order.criada_em | data_utc }}</time>{% if admin_view %} · {{ order.email }}{% endif %}</p>
+</header>
+<div class="checkout-layout">
+  {{ line_table(lines) }}
+  <aside class="summary">
+    <h2>Resumo</h2>
+    <p><span class="status state-{{ order.estado }}">{{ order_labels[order.estado] }}</span></p>
+    <p class="total-row"><span>Total</span><strong>{{ order.total_centimos | euros }}</strong></p>
+    {% if admin_view and next_states %}
+      {% for status in next_states if status != 'cancelada' %}
+        <form method="post">
+          {{ csrf() }}
+          <button class="button" name="estado" value="{{ status }}">{{ 'Iniciar preparação' if status == 'em_preparacao' else 'Marcar como enviada' }}</button>
+        </form>
+      {% endfor %}
+      {% if 'cancelada' in next_states %}
+        <details class="cancellation">
+          <summary>Cancelar encomenda</summary>
+          <p class="hint">O cancelamento repõe o stock dos artigos.</p>
+          <form method="post">
+            {{ csrf() }}
+            <label class="check-label"><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label>
+            <button class="button danger" name="estado" value="cancelada">Confirmar cancelamento</button>
+          </form>
+        </details>
+      {% endif %}
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

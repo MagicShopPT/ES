@@ -1,0 +1,52 @@
+@startuml
+title Premodern Portugal — Confirmação de encomenda
+
+actor Comprador
+participant "Flask-WTF / auth.py" as Auth
+participant "routes.py\ncheckout()" as Rota
+participant "services.py\nconfirm_order()" as Servico
+participant "repository.py" as Repo
+database "SQLite via database.py" as DB
+
+Comprador -> Auth : POST /finalizar\nCSRF e token de confirmação
+Auth -> Rota : valida formulário e perfil de comprador
+Rota -> Servico : comprador, carrinho, token e preços revistos
+Servico -> DB : BEGIN IMMEDIATE
+Servico -> Repo : consultar comprador ativo e encomenda pelo token
+Repo -> DB : SELECT utilizadores, encomendas
+alt A confirmação já foi processada
+  Servico -> DB : COMMIT
+  Servico --> Rota : devolver identificador existente
+else Nova confirmação
+  Servico -> Repo : consultar os produtos e categorias do carrinho
+  Repo -> DB : SELECT produtos JOIN categorias
+  Servico -> Servico : validar disponibilidade, quantidades,\nstock e preços revistos
+  alt Carrinho revisto e válido
+    Servico -> Repo : criar encomenda pendente com total em cêntimos
+    Repo -> DB : INSERT encomendas
+    loop Cada artigo
+      Servico -> Repo : descontar stock se houver unidades e guardar linha
+      Repo -> DB : UPDATE produtos com stock >= quantidade
+      Repo -> DB : INSERT linhas_encomenda com preço histórico
+    end
+    alt Todas as escritas são bem-sucedidas
+      Servico -> DB : COMMIT
+      Servico --> Rota : devolver identificador
+    else Ocorre uma falha de escrita
+      Servico -> DB : ROLLBACK
+      Servico --> Rota : propagar erro
+    end
+  else Validação rejeitada
+    Servico -> DB : ROLLBACK
+    Servico --> Rota : erro de validação
+  end
+end
+alt Sucesso
+  Rota -> Rota : esvaziar carrinho se o token ainda corresponde à sessão
+  Rota --> Comprador : HTTP 303 para o detalhe da encomenda
+else Validação rejeitada
+  Rota --> Comprador : HTTP 303 para rever o carrinho ou a encomenda
+else Falha inesperada
+  Rota --> Comprador : página de erro genérica
+end
+@enduml
