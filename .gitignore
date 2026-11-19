@@ -1,0 +1,26 @@
+# Ambiente virtual Python
+.venv/
+venv/
+
+# Ficheiros temporários Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Credenciais e configuração privada
+.env
+.env.*
+!.env.example
+
+# Bases de dados SQLite
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Ficheiros temporários
+.DS_Store
+Thumbs.db
+
+# Configurações locais do VS Code
+.vscode/
