@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1064" height="786" viewBox="0 0 1064 786"
+     role="img" aria-labelledby="titulo descricao" xml:lang="pt-PT">
+  <title id="titulo">Premodern Portugal — Diagrama de casos de uso</title>
+  <desc id="descricao">Visitante, Comprador e Administrador podem consultar o catálogo e gerir o carrinho. O Visitante pode registar uma conta de comprador e iniciar sessão. O Comprador pode confirmar encomendas e consultar as suas encomendas. O Administrador gere categorias, produtos e encomendas. Comprador e Administrador podem terminar sessão. O Root herda os casos de uso do Administrador e gere contas de administrador. O Operador local inicializa a base de dados, carrega o catálogo de demonstração e cria a conta Root na linha de comandos.</desc>
+  <defs>
+    <style>
+      text { font-family: system-ui, 'Segoe UI', sans-serif; fill: #172539; }
+      .titulo { font-size: 24px; font-weight: 700; }
+      .secao { font-size: 15px; font-weight: 700; fill: #3e526a; text-anchor: middle; }
+      .rotulo { font-size: 15px; text-anchor: middle; }
+      .ator { font-size: 15px; font-weight: 650; text-anchor: middle; }
+      .legenda { font-size: 13px; fill: #3e526a; }
+      .ligacao { fill: none; stroke: #536780; stroke-width: 1.55; stroke-linejoin: round; }
+      .seta { fill: white; stroke: #536780; stroke-width: 1.55; stroke-linejoin: round; }
+      .caso { fill: #f0f5fc; stroke: #466582; stroke-width: 1.4; }
+    </style>
+    <g id="figura-ator" fill="white" stroke="#253b54" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+      <circle cy="-17" r="7"/>
+      <path d="M0 -10 V12 M-13 0 H13 M0 12 L-10 26 M0 12 L10 26" fill="none"/>
+    </g>
+    <ellipse id="caso-web" class="caso" rx="151" ry="20"/>
+    <ellipse id="caso-web-duas-linhas" class="caso" rx="151" ry="22"/>
+    <ellipse id="caso-cli" class="caso" rx="118" ry="25"/>
+  </defs>
+
+  <rect width="1064" height="786" fill="white"/>
+  <rect x="244" y="46" width="632" height="692" rx="12" fill="white" stroke="#8395aa" stroke-width="1.5"/>
+  <text x="267" y="80" class="titulo">Loja Premodern Portugal</text>
+  <path d="M267 94 H853 M603 105 V715" fill="none" stroke="#d4dee9"/>
+  <text x="432" y="112" class="secao">Loja online</text>
+  <text x="737" y="112" class="secao">Linha de comandos</text>
+
+  <g class="ligacao" aria-hidden="true">
+    <path id="Pessoa-Catalogo" d="M166 167 L281 143"/>
+    <path id="Pessoa-Carrinho" d="M166 167 L281 190"/>
+    <path id="Visitante-Registo" d="M166 265 L281 242"/>
+    <path id="Visitante-Entrar" d="M166 265 L281 288"/>
+    <path id="Comprador-Confirmar" d="M166 389 L281 342"/>
+    <path id="Comprador-Historico" d="M166 389 L281 394"/>
+    <path id="Comprador-Sair" d="M166 389 L281 446"/>
+    <path id="Administrador-Sair" d="M166 547 L281 446"/>
+    <path id="Administrador-Categorias" d="M166 547 L281 498"/>
+    <path id="Administrador-Produtos" d="M166 547 H281"/>
+    <path id="Administrador-Encomendas" d="M166 547 L281 598"/>
+    <path id="Administrador-Estado" d="M166 547 L281 647"/>
+    <path id="Root-Contas" d="M166 701 H281"/>
+    <path id="Init-Operador" d="M855 225 L947 283"/>
+    <path id="Demo-Operador" d="M855 283 H947"/>
+    <path id="CriarRoot-Operador" d="M855 341 L947 283"/>
+  </g>
+
+  <g class="ligacao" aria-hidden="true">
+    <path id="generalizacao-Pessoa" d="M127 167 H46 V547 H140 M46 265 H140 M46 389 H140"/>
+    <path id="generalizacao-Administrador" d="M140 701 H95 V566 H131"/>
+  </g>
+  <path class="seta" d="M127 160 L140 167 L127 174 Z M131 559 L144 566 L131 573 Z"/>
+
+  <g id="Pessoa">
+    <use href="#figura-ator" x="153" y="167"/>
+    <text x="153" y="211" class="ator">Pessoa que acede à loja</text>
+  </g>
+  <g id="Visitante">
+    <use href="#figura-ator" x="153" y="265"/>
+    <text x="153" y="309" class="ator">Visitante
+      <tspan x="153" dy="18" class="legenda" font-weight="400">(sem sessão)</tspan>
+    </text>
+  </g>
+  <g id="Comprador">
+    <use href="#figura-ator" x="153" y="389"/>
+    <text x="153" y="433" class="ator">Comprador</text>
+  </g>
+  <g id="Administrador">
+    <use href="#figura-ator" x="153" y="547"/>
+    <text x="153" y="591" class="ator">Administrador</text>
+  </g>
+  <g id="Root">
+    <use href="#figura-ator" x="153" y="701"/>
+    <text x="153" y="745" class="ator">Root</text>
+  </g>
+  <g id="Operador">
+    <use href="#figura-ator" x="960" y="283"/>
+    <text x="960" y="327" class="ator">Operador local</text>
+  </g>
+
+  <g id="Catalogo" class="rotulo">
+    <use href="#caso-web-duas-linhas" x="432" y="143"/>
+    <text x="432" y="140">Consultar catálogo por categoria<tspan x="432" dy="16">e ver fichas de produto</tspan></text>
+  </g>
+  <g id="Carrinho" class="rotulo">
+    <use href="#caso-web" x="432" y="190"/>
+    <text x="432" y="195">Consultar e gerir o carrinho</text>
+  </g>
+  <g id="Registo" class="rotulo">
+    <use href="#caso-web" x="432" y="242"/>
+    <text x="432" y="247">Registar conta de comprador</text>
+  </g>
+  <g id="Entrar" class="rotulo">
+    <use href="#caso-web" x="432" y="288"/>
+    <text x="432" y="293">Iniciar sessão</text>
+  </g>
+  <g id="Confirmar" class="rotulo">
+    <use href="#caso-web-duas-linhas" x="432" y="342"/>
+    <text x="432" y="338">Confirmar encomenda<tspan x="432" dy="18">sem pagamento online</tspan></text>
+  </g>
+  <g id="Historico" class="rotulo">
+    <use href="#caso-web-duas-linhas" x="432" y="394"/>
+    <text x="432" y="390">Consultar histórico e detalhe<tspan x="432" dy="18">das próprias encomendas</tspan></text>
+  </g>
+  <g id="Sair" class="rotulo">
+    <use href="#caso-web" x="432" y="446"/>
+    <text x="432" y="451">Terminar sessão</text>
+  </g>
+  <g id="Categorias" class="rotulo">
+    <use href="#caso-web" x="432" y="498"/>
+    <text x="432" y="503">Gerir categorias</text>
+  </g>
+  <g id="Produtos" class="rotulo">
+    <use href="#caso-web-duas-linhas" x="432" y="547"/>
+    <text x="432" y="543">Gerir produtos, preços,<tspan x="432" dy="18">stock e imagens</tspan></text>
+  </g>
+  <g id="Encomendas" class="rotulo">
+    <use href="#caso-web" x="432" y="598"/>
+    <text x="432" y="603">Consultar todas as encomendas</text>
+  </g>
+  <g id="Estado" class="rotulo">
+    <use href="#caso-web-duas-linhas" x="432" y="647"/>
+    <text x="432" y="644">Atualizar estado da encomenda<tspan x="432" dy="16">ou cancelar</tspan></text>
+  </g>
+  <g id="Contas" class="rotulo">
+    <use href="#caso-web" x="432" y="701"/>
+    <text x="432" y="706">Gerir contas de administrador</text>
+  </g>
+  <g id="Init" class="rotulo">
+    <use href="#caso-cli" x="737" y="225"/>
+    <text x="737" y="230">Inicializar a base de dados</text>
+  </g>
+  <g id="Demo" class="rotulo">
+    <use href="#caso-cli" x="737" y="283"/>
+    <text x="737" y="279">Carregar catálogo<tspan x="737" dy="18">de demonstração</tspan></text>
+  </g>
+  <g id="CriarRoot" class="rotulo">
+    <use href="#caso-cli" x="737" y="341"/>
+    <text x="737" y="346">Criar a conta Root</text>
+  </g>
+
+  <g class="legenda">
+    <path class="ligacao" d="M246 763 H281 M396 763 H420"/>
+    <path class="seta" d="M420 757 L432 763 L420 769 Z"/>
+    <text x="292" y="768">Associação</text>
+    <text x="443" y="768">Generalização</text>
+  </g>
+</svg>

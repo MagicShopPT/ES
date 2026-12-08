@@ -115,6 +115,8 @@ ES/
 
 ## Documentação académica
 
+[Ver o diagrama de casos de uso](docs/diagramas/casos-de-uso.svg).
+
 O [diretório de diagramas](docs/diagramas/) contém casos de uso, modelo de domínio, modelo entidade-relação, arquitetura e sequência da confirmação de encomenda. A tabela de funcionalidades acima pode ser cruzada com os requisitos do relatório `ModeloSWE-2627.docx` quando a versão 0.1 estiver disponível no projeto.
 
 ## Limitações desta versão

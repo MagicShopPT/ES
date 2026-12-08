@@ -2,8 +2,8 @@
 title Premodern Portugal — Casos de uso
 left to right direction
 
-actor Visitante
 actor "Pessoa que acede à loja" as Pessoa
+actor "Visitante (sem sessão)" as Visitante
 actor Comprador
 actor Administrador
 actor Root
@@ -15,35 +15,41 @@ Pessoa <|-- Administrador
 Administrador <|-- Root
 
 rectangle "Loja Premodern Portugal" {
-  usecase "Consultar catálogo, categorias\ne produtos" as Catalogo
-  usecase "Adicionar, atualizar e remover\nartigos do carrinho" as Carrinho
-  usecase "Registar conta de comprador" as Registo
-  usecase "Iniciar sessão" as Entrar
-  usecase "Terminar sessão" as Sair
-  usecase "Confirmar encomenda\nsem pagamento online" as Confirmar
-  usecase "Consultar histórico e detalhe\ndas próprias encomendas" as Historico
-  usecase "Gerir categorias" as Categorias
-  usecase "Gerir produtos, preços,\nstock e imagens" as Produtos
-  usecase "Consultar encomendas e\natualizar o estado" as Encomendas
-  usecase "Gerir contas de administrador" as Contas
-  usecase "Inicializar base de dados" as Init
-  usecase "Carregar catálogo de demonstração" as Demo
-  usecase "Criar conta Root única" as CriarRoot
+  package "Loja online" {
+    usecase "Consultar catálogo por categoria\ne ver fichas de produto" as Catalogo
+    usecase "Consultar e gerir o carrinho" as Carrinho
+    usecase "Registar conta de comprador" as Registo
+    usecase "Iniciar sessão" as Entrar
+    usecase "Confirmar encomenda\nsem pagamento online" as Confirmar
+    usecase "Consultar histórico e detalhe\ndas próprias encomendas" as Historico
+    usecase "Terminar sessão" as Sair
+    usecase "Gerir categorias" as Categorias
+    usecase "Gerir produtos, preços,\nstock e imagens" as Produtos
+    usecase "Consultar todas as encomendas" as Encomendas
+    usecase "Atualizar estado da encomenda\nou cancelar" as Estado
+    usecase "Gerir contas de administrador" as Contas
+  }
+  package "Linha de comandos" {
+    usecase "Inicializar a base de dados" as Init
+    usecase "Carregar catálogo\nde demonstração" as Demo
+    usecase "Criar a conta Root" as CriarRoot
+  }
 }
 
-Pessoa --> Catalogo
-Pessoa --> Carrinho
-Visitante --> Registo
-Visitante --> Entrar
-Comprador --> Sair
-Comprador --> Confirmar
-Comprador --> Historico
-Administrador --> Sair
-Administrador --> Categorias
-Administrador --> Produtos
-Administrador --> Encomendas
-Root --> Contas
-Operador --> Init
-Operador --> Demo
-Operador --> CriarRoot
+Pessoa -- Catalogo
+Pessoa -- Carrinho
+Visitante -- Registo
+Visitante -- Entrar
+Comprador -- Confirmar
+Comprador -- Historico
+Comprador -- Sair
+Administrador -- Sair
+Administrador -- Categorias
+Administrador -- Produtos
+Administrador -- Encomendas
+Administrador -- Estado
+Root -- Contas
+Init -- Operador
+Demo -- Operador
+CriarRoot -- Operador
 @enduml
