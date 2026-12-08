@@ -3,9 +3,9 @@
 {% block title %}Catálogo{% endblock %}
 {% block content %}
 <header class="page-heading">
-  <p class="eyebrow">Loja Premodern Portugal</p>
   <h1>Catálogo</h1>
 </header>
+<div class="catalog-tools">
 <form class="catalog-form" role="search" aria-label="Pesquisar e ordenar produtos" method="get" action="{{ url_for('shop.catalog') }}">
   {% if filters.categoria is not none %}
     <input type="hidden" name="categoria" value="{{ filters.categoria }}">
@@ -30,13 +30,24 @@
     <a href="{{ url_for('shop.catalog', **dict(filters, categoria=category.id)) }}"{% if category.id == filters.categoria %} aria-current="page"{% endif %}>{{ category.nome }}</a>
   {% endfor %}
 </nav>
-{% for category in categories if category.id == filters.categoria and category.descricao %}
-  <p class="category-copy">{{ category.descricao }}</p>
-{% endfor %}
+</div>
+<div class="catalog-results">
+  {% for category in categories if category.id == filters.categoria and category.descricao %}
+    <p class="category-copy">{{ category.descricao }}</p>
+  {% endfor %}
+  <div class="catalog-results-bar">
+    <h2 class="result-count">{{ products|length }} {{ 'produto encontrado' if products|length == 1 else 'produtos encontrados' }}</h2>
+    {% if filters.q or filters.categoria or filters.ordem and filters.ordem != 'nome' %}
+      <a class="button secondary small" href="{{ url_for('shop.catalog') }}">Limpar filtros</a>
+    {% endif %}
+  </div>
+</div>
 {% if products %}
-  <h2 class="result-count">{{ products|length }} {{ 'produto' if products|length == 1 else 'produtos' }}</h2>
   {{ product_cards(products, filters) }}
 {% else %}
-  <p class="empty">Não foram encontrados produtos.</p>
+  <div class="empty">
+    <p>Não foram encontrados produtos.</p>
+    {% if filters.q %}<p>Experimente pesquisar por outro nome ou limpar os filtros.</p>{% endif %}
+  </div>
 {% endif %}
 {% endblock %}

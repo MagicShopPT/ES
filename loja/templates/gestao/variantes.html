@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "componentes.html" import variant_label %}
+{% from "componentes.html" import variant_label, table_head, table_cell %}
 {% block title %}Variantes de {{ product.nome }}{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Percurso">
@@ -7,21 +7,27 @@
   <a href="{{ url_for('admin.product_list') }}">Produtos</a>
   <a href="{{ url_for('admin.product_form', product_id=product.id) }}">{{ product.nome }}</a>
 </nav>
-<header class="page-heading">
-  <h1>Variantes</h1>
-  <p>{{ product.nome }} · {{ product.preco_centimos | euros }} por unidade</p>
-  <p>Stock total <strong>{{ variants | sum(attribute='stock') }}</strong> · Stock de variantes ativas <strong>{{ variants | selectattr('ativo') | sum(attribute='stock') }}</strong></p>
+<header class="page-heading section-heading">
+  <div><h1>Variantes</h1><p class="hint">{{ product.nome }} · {{ product.preco_centimos | euros }} por unidade</p></div>
+  <a class="button" href="{{ url_for('admin.variant_form', product_id=product.id) }}">Nova variante</a>
 </header>
-<p class="section-heading"><a class="button" href="{{ url_for('admin.variant_form', product_id=product.id) }}">Nova variante</a></p>
+<p class="inventory-summary">Stock total <strong>{{ variants | sum(attribute='stock') }}</strong> · Stock de variantes ativas <strong>{{ variants | selectattr('ativo') | sum(attribute='stock') }}</strong></p>
 <div class="table-scroll">
-  <table class="data-table">
-    <thead><tr><th scope="col">Variante</th><th scope="col">Stock</th><th scope="col">Estado</th></tr></thead>
-    <tbody>
+  <table class="data-table responsive-table" role="table" aria-label="Variantes do produto">
+    {{ table_head(['Variante', 'Stock', 'Estado', 'Ações']) }}
+    <tbody role="rowgroup">
       {% for variant in variants %}
-        <tr>
-          <th scope="row"><a href="{{ url_for('admin.variant_form', product_id=product.id, variant_id=variant.id) }}">{{ variant_label(variant, 'Padrão') }}</a></th>
-          <td>{{ variant.stock }}</td>
-          <td>{{ 'Ativa' if variant.ativo else 'Inativa' }}</td>
+        <tr role="row">
+          {% call table_cell(row_heading=true) %}{{ variant_label(variant, 'Padrão') }}{% endcall %}
+          {% call table_cell('Stock') %}<strong class="amount">{{ variant.stock }}</strong>{% endcall %}
+          {% call table_cell('Estado') %}
+            <span class="status {{ 'muted-status' if not variant.ativo else 'active-status' if variant.stock else 'sold-out' }}">
+              {{ 'Inativa' if not variant.ativo else 'Ativa' if variant.stock else 'Ativa · Esgotada' }}
+            </span>
+          {% endcall %}
+          {% call table_cell('Ações') %}
+            <a class="table-link" href="{{ url_for('admin.variant_form', product_id=product.id, variant_id=variant.id) }}">Editar variante e stock</a>
+          {% endcall %}
         </tr>
       {% endfor %}
     </tbody>

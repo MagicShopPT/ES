@@ -129,8 +129,12 @@ def product_detail(product_id):
 
 
 def render_product(product, filters, **form_values):
-    variants = services.product_variants(product["id"], only_active=True)
-    return render_template("produto.html", product=product, filters=filters, variants=variants, **form_values)
+    all_variants = services.product_variants(product["id"])
+    variants = [variant for variant in all_variants if variant["ativo"]]
+    return render_template(
+        "produto.html", product=product, filters=filters, variants=variants,
+        inactive_count=len(all_variants) - len(variants), max_quantity=services.MAX_QUANTITY, **form_values,
+    )
 
 
 @shop.get("/imagens/<name>")

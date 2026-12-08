@@ -6,7 +6,9 @@
   <h1>Painel de gestão</h1>
   <p>{{ g.user.email }}</p>
 </header>
-<dl class="dashboard-stats" aria-label="Indicadores da loja">
+<section class="dashboard-section" aria-labelledby="dashboard-stats-heading">
+<h2 id="dashboard-stats-heading">Indicadores da loja</h2>
+<dl class="dashboard-stats">
   <div>
     <dt>Produtos ativos</dt>
     <dd id="active-products">{{ stats.active_products }}</dd>
@@ -24,12 +26,16 @@
     <dd id="order-total">{{ stats.order_total_cents | euros }}</dd>
   </div>
 </dl>
+</section>
+<section class="dashboard-section" aria-labelledby="management-heading">
+<h2 id="management-heading">Áreas de gestão</h2>
 <div class="management-grid">
-  <a href="{{ url_for('admin.category_list') }}"><h2>Categorias</h2><p>Organize o catálogo e escolha as categorias visíveis.</p></a>
-  <a href="{{ url_for('admin.product_list') }}"><h2>Produtos</h2><p>Atualize artigos, imagens, preços e stock.</p></a>
-  <a href="{{ url_for('admin.order_list') }}"><h2>Encomendas</h2><p>Consulte os pedidos e acompanhe o seu estado.</p></a>
+  <a href="{{ url_for('admin.category_list') }}"><h3>Categorias</h3><p>Organize o catálogo e escolha as categorias visíveis.</p></a>
+  <a href="{{ url_for('admin.product_list') }}"><h3>Produtos</h3><p>Atualize artigos, preços, variantes e stock.</p></a>
+  <a href="{{ url_for('admin.order_list') }}"><h3>Encomendas</h3><p>Consulte os pedidos e acompanhe o seu estado.</p></a>
   {% if g.user.perfil == 'root' %}
-  <a href="{{ url_for('admin.administrator_list') }}"><h2>Administradores</h2><p>Crie contas e faça a gestão dos acessos à loja.</p></a>
+  <a href="{{ url_for('admin.administrator_list') }}"><h3>Administradores</h3><p>Crie contas e faça a gestão dos acessos à loja.</p></a>
   {% endif %}
 </div>
+</section>
 {% endblock %}

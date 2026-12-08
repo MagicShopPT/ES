@@ -58,7 +58,7 @@ python -m loja.migrations --database $lojaCopia
 
 O comando atualiza a versão SQLite de 0 para 1. Cria uma variante padrão por produto com o stock original, liga as linhas históricas a essa variante e confere o stock por produto, os totais das encomendas e as chaves estrangeiras. A coluna antiga de stock é removida dentro da mesma transação. Se uma verificação falhar, o SQLite reverte as alterações. A segunda execução mantém os dados de um esquema já atualizado.
 
-Para abrir a cópia com a aplicação, defina `$env:LOJA_INSTANCE_PATH = $lojaEnsaio.FullName` antes de arrancar o Flask. As imagens locais da instância ficam na subpasta `imagens`. Para testar com dados fictícios, aponte `LOJA_INSTANCE_PATH` para uma pasta vazia e execute os comandos da secção de inicialização.
+Para abrir a cópia com a aplicação, siga o procedimento de verificação visual abaixo. As imagens locais da instância ficam na subpasta `imagens`. Para testar com dados fictícios, aponte `LOJA_INSTANCE_PATH` para uma pasta vazia e execute os comandos da secção de inicialização.
 
 Para recuperar um ensaio, recomece com uma cópia nova da base original. A migração da base real exige autorização e uma cópia consistente imediatamente anterior à alteração. Caso seja necessário voltar ao esquema anterior após uma implantação, preserve a base migrada separadamente antes de restaurar a cópia pré-migração e o código anterior. Encomendas registadas após a migração devem ser reconciliadas a partir da base preservada.
 
@@ -69,6 +69,18 @@ python -m flask --app app run --debug
 ```
 
 Abra [a loja local](http://127.0.0.1:5000). Para experimentar uma encomenda, use **Entrar → Crie uma conta de comprador**. Pode também adicionar artigos primeiro e autenticar-se ao finalizar. Use contas e dados fictícios durante a demonstração.
+
+### Verificar a apresentação com a cópia migrada
+
+No PowerShell em que preparou `$lojaEnsaio` na secção de migração, inicie o Flask com essa pasta de instância e uma chave própria para o ensaio.
+
+```powershell
+$env:LOJA_INSTANCE_PATH = $lojaEnsaio.FullName
+$env:SECRET_KEY = (python -c "from secrets import token_urlsafe; print(token_urlsafe(48))").Trim()
+python -m flask --app app run --debug
+```
+
+Abra a loja e use as larguras de 360, 768 e 1280 px no modo responsivo do navegador. Experimente pesquisar e ordenar pelo catálogo, escolher variantes com stocks distintos e rever duas variantes do mesmo produto no carrinho. Em **Gestão → Produtos**, use a ligação **Variantes e stock** na linha de cada produto. Nas tabelas em ecrãs estreitos, os rótulos aparecem junto dos respetivos valores.
 
 ## Funcionalidades implementadas
 

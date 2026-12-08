@@ -4,7 +4,7 @@
 {% block content %}
 <section class="hero" aria-labelledby="hero-title">
   <div class="hero-copy">
-    <p class="eyebrow"><span aria-hidden="true">✦</span> Loja da comunidade</p>
+    <p class="eyebrow">Projeto académico · Loja de demonstração</p>
     <h1 id="hero-title">Premodern <em>Portugal</em></h1>
     <p>Roupa e acessórios para os encontros, as partidas e a comunidade Premodern.</p>
     <a class="button" href="{{ url_for('shop.catalog') }}">Explorar o catálogo</a>
@@ -15,11 +15,13 @@
 </section>
 
 {% if categories %}
-<nav class="collection-nav" aria-label="Categorias">
-  <span>Categorias</span>
-  {% for category in categories %}
-    <a href="{{ url_for('shop.catalog', categoria=category.id) }}">{{ category.nome }}</a>
-  {% endfor %}
+<nav class="collection-nav" aria-labelledby="collections-heading">
+  <h2 id="collections-heading">Categorias</h2>
+  <ul class="collection-links">
+    {% for category in categories %}
+      <li><a href="{{ url_for('shop.catalog', categoria=category.id) }}">{{ category.nome }} <span aria-hidden="true">→</span></a></li>
+    {% endfor %}
+  </ul>
 </nav>
 {% endif %}
 

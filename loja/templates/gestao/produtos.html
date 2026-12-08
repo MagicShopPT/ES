@@ -1,23 +1,33 @@
 {% extends "base.html" %}
-{% from "componentes.html" import product_image %}
+{% from "componentes.html" import product_image, table_head, table_cell %}
 {% block title %}Gestão de produtos{% endblock %}
 {% block content %}
-<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
 <header class="page-heading section-heading">
   <h1>Gestão de produtos</h1>
   <a class="button" href="{{ url_for('admin.product_form') }}">Novo produto</a>
 </header>
 {% if products %}
 <div class="table-scroll">
-  <table class="data-table">
-    <thead><tr><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Preço</th><th scope="col">Stock ativo</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
-    <tbody>
+  <table class="data-table responsive-table" role="table" aria-label="Produtos">
+    {{ table_head(['Produto', 'Categoria', 'Preço', 'Stock ativo', 'Estado', 'Ações']) }}
+    <tbody role="rowgroup">
       {% for product in products %}
-      <tr>
-        <th scope="row"><div class="table-product">{{ product_image(product, 'table-photo') }} {{ product.nome }}</div></th>
-        <td>{{ product.categoria_nome }}</td><td>{{ product.preco_centimos | euros }}</td><td>{{ product.stock }}</td>
-        <td><span class="status {{ 'active-status' if product.ativo and product.categoria_ativa else 'muted-status' }}">{{ 'Inativo' if not product.ativo else 'Categoria inativa' if not product.categoria_ativa else 'Ativo' }}</span></td>
-        <td><a href="{{ url_for('admin.product_form', product_id=product.id) }}" aria-label="Editar {{ product.nome }}">Editar</a></td>
+      <tr role="row">
+        {% call table_cell(row_heading=true) %}
+          <div class="table-product">{{ product_image(product, 'table-photo', decorative=true) }} <span>{{ product.nome }}</span></div>
+        {% endcall %}
+        {% call table_cell('Categoria') %}{{ product.categoria_nome }}{% endcall %}
+        {% call table_cell('Preço') %}{{ product.preco_centimos | euros }}{% endcall %}
+        {% call table_cell('Stock ativo') %}{{ product.stock }}{% endcall %}
+        {% call table_cell('Estado') %}
+          <span class="status {{ 'active-status' if product.ativo and product.categoria_ativa else 'muted-status' }}">{{ 'Inativo' if not product.ativo else 'Categoria inativa' if not product.categoria_ativa else 'Ativo' }}</span>
+        {% endcall %}
+        {% call table_cell('Ações') %}
+          <div class="table-actions">
+            <a class="table-link" href="{{ url_for('admin.product_form', product_id=product.id) }}" aria-label="Editar {{ product.nome }}">Editar</a>
+            <a class="table-link" href="{{ url_for('admin.variant_list', product_id=product.id) }}" aria-label="Variantes e stock de {{ product.nome }}">Variantes e stock</a>
+          </div>
+        {% endcall %}
       </tr>
       {% endfor %}
     </tbody>

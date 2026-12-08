@@ -458,6 +458,53 @@ def test_ficha_mostra_variantes_esgotadas_sem_permitir_selecao(app, client):
     assert "Adicionar ao carrinho" not in html
 
 
+def test_ficha_associa_stock_e_erros_ao_seletor_de_variantes(app, client):
+    with app.app_context():
+        medium = services.save_variant(1, "M", "Preta", 3, True)
+        services.save_variant(1, "L", "Branca", 2, False)
+
+    standard = client.get("/produtos/2").get_data(as_text=True)
+    assert 'type="hidden" name="variante_id" value="2"' in standard
+    assert 'id="variante_id"' not in standard
+
+    detail = client.get("/produtos/1")
+    html = detail.get_data(as_text=True)
+    assert '<label for="variante_id">Variante</label>' in html
+    assert 'aria-describedby="variante-stock"' in html
+    assert 'id="variante-stock" class="stock-feedback" role="status"' in html
+    assert f'<option value="{medium}" data-stock="3">' in html
+    assert "1 variante inativa indisponível para compra" in html
+
+    invalid = client.post("/carrinho/adicionar/1", data={"csrf_token": hidden(detail), "quantidade": "1"})
+    assert invalid.status_code == 422
+    assert 'aria-invalid="true" aria-describedby="variante-stock variante_id-erro"' in invalid.get_data(as_text=True)
+
+
+def test_carrinho_associa_aviso_de_stock_ao_campo_quantidade(app, client):
+    detail = client.get("/produtos/1")
+    assert client.post("/carrinho/adicionar/1", data={"csrf_token": hidden(detail), "quantidade": "2"}).status_code == 303
+    with app.app_context():
+        services.save_variant(1, "", "", 1, True, variant_id=1, expected_revision=0)
+
+    html = client.get("/carrinho").get_data(as_text=True)
+    assert "Preço unitário" in html and "Subtotal" in html
+    assert 'id="problema-1" role="alert"' in html
+    assert 'aria-invalid="true" aria-describedby="problema-1"' in html
+    assert "Stock insuficiente" in html
+    assert "Finalizar encomenda" not in html
+
+
+def test_gestao_lista_produtos_com_acesso_direto_as_variantes(app, client, password):
+    with app.app_context():
+        accounts.create_root("root@example.test", password)
+    assert login(client, "root@example.test", password).location == "/gestao/"
+    html = client.get("/gestao/produtos").get_data(as_text=True)
+    assert 'role="table" aria-label="Produtos"' in html
+    assert '<th scope="col" role="columnheader">Stock ativo</th>' in html
+    assert '<span class="cell-label" aria-hidden="true">Stock ativo</span>' in html
+    assert 'href="/gestao/produtos/1/variantes"' in html
+
+
 def test_carrinho_anterior_recupera_variante_padrao(client):
     with client.session_transaction() as session:
         session["cart"] = {"1": 2}

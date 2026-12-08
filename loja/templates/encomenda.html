@@ -6,15 +6,17 @@
   {% if admin_view %}<a href="{{ url_for('admin.dashboard') }}">Gestão</a>{% endif %}
   <a href="{{ url_for('admin.order_list' if admin_view else 'shop.history') }}">Encomendas</a>
 </nav>
-<header class="page-heading">
-  <h1>Encomenda #{{ order.id }}</h1>
-  <p><time datetime="{{ order.criada_em }}">{{ order.criada_em | data_utc }}</time>{% if admin_view %} · {{ order.email }}{% endif %}</p>
+<header class="page-heading section-heading">
+  <div>
+    <h1>Encomenda #{{ order.id }}</h1>
+    <p class="order-date"><time datetime="{{ order.criada_em }}">{{ order.criada_em | data_utc }}</time>{% if admin_view %} · {{ order.email }}{% endif %}</p>
+  </div>
+  <p><span class="status state-{{ order.estado }}">{{ order_labels[order.estado] }}</span></p>
 </header>
 <div class="checkout-layout">
   {{ line_table(lines) }}
-  <aside class="summary">
-    <h2>Resumo</h2>
-    <p><span class="status state-{{ order.estado }}">{{ order_labels[order.estado] }}</span></p>
+  <aside class="summary" aria-labelledby="order-summary">
+    <h2 id="order-summary">Resumo da encomenda</h2>
     <p class="total-row"><span>Total</span><strong>{{ order.total_centimos | euros }}</strong></p>
     {% if admin_view and next_states %}
       {% for status in next_states if status != 'cancelada' %}
