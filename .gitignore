@@ -27,3 +27,5 @@ Thumbs.db
 
 # Ficheiros temporários dos testes
 .test_temp/
+# Copias locais de seguranca
+backups/
