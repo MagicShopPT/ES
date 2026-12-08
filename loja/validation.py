@@ -1,5 +1,7 @@
 import re
 
+MAX_DATABASE_ID = 2**63 - 1
+
 
 class ValidationError(ValueError):
     def __init__(self, message, field=None):
@@ -22,9 +24,10 @@ def description_text(value):
 
 
 def whole_number(value, field, minimum=0, maximum=1_000_000_000):
+    max_digits = max(10, len(str(maximum)))
     if type(value) is int:
         number = value
-    elif isinstance(value, str) and re.fullmatch(r"[0-9]{1,10}", value.strip()):
+    elif isinstance(value, str) and re.fullmatch(rf"[0-9]{{1,{max_digits}}}", value.strip()):
         number = int(value)
     else:
         number = -1

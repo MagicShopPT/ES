@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "componentes.html" import activation, csrf, field_error, form_error, invalid %}
+{% block title %}{{ 'Editar variante' if existing else 'Nova variante' }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  <a href="{{ url_for('admin.product_list') }}">Produtos</a>
+  <a href="{{ url_for('admin.variant_list', product_id=product.id) }}">Variantes de {{ product.nome }}</a>
+</nav>
+<section class="form-page">
+  <header class="page-heading">
+    <h1>{{ 'Editar variante' if existing else 'Nova variante' }}</h1>
+  </header>
+  <form class="form-panel" method="post">
+    {{ csrf() }}
+    {{ form_error(error) }}
+    {% if existing %}<input type="hidden" name="revisao" value="{{ existing.revisao }}">{% endif %}
+    <div class="form-grid">
+      <div>
+        <label for="tamanho">Tamanho</label>
+        <input id="tamanho" name="tamanho" value="{{ values.tamanho|default('') }}" maxlength="{{ attribute_limit }}"{{ invalid(error, 'tamanho') }}>
+        {{ field_error(error, 'tamanho') }}
+      </div>
+      <div>
+        <label for="cor">Cor</label>
+        <input id="cor" name="cor" value="{{ values.cor|default('') }}" maxlength="{{ attribute_limit }}"{{ invalid(error, 'cor') }}>
+        {{ field_error(error, 'cor') }}
+      </div>
+    </div>
+    <label for="stock">Stock</label>
+    <input id="stock" name="stock" type="number" min="0" max="1000000000" step="1" value="{{ values.stock|default(0) }}" required{{ invalid(error, 'stock') }}>
+    {{ field_error(error, 'stock') }}
+    {{ activation(existing, values, error, 'Variante ativa') }}
+    <button class="button" type="submit">Guardar variante</button>
+  </form>
+</section>
+{% endblock %}

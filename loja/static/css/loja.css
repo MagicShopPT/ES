@@ -121,6 +121,8 @@ button { cursor: pointer; }
 .availability { color: var(--good); font-weight: 650; margin-block: 1.35rem .75rem; }
 .detail-copy > .muted-status { margin-top: 1rem; }
 .product-order > label, .form-panel label:not(.check-label) { display: block; color: var(--ink); font-size: .92rem; font-weight: 690; margin-bottom: .3rem; }
+.product-order select, .product-order .availability { margin-bottom: .75rem; }
+.line-variant { display: block; color: var(--muted); font-size: .9rem; font-weight: 500; }
 .form-actions, .inline-form, .cart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 
 .form-page { max-width: 680px; }

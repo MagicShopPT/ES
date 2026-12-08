@@ -17,20 +17,23 @@ Administrador <|-- Root
 rectangle "Loja Premodern Portugal" {
   package "Loja online" {
     usecase "Consultar catálogo por categoria\ne ver fichas de produto" as Catalogo
-    usecase "Consultar e gerir o carrinho" as Carrinho
+    usecase "Selecionar variantes e\ngerir o carrinho" as Carrinho
     usecase "Registar conta de comprador" as Registo
     usecase "Iniciar sessão" as Entrar
     usecase "Confirmar encomenda\nsem pagamento online" as Confirmar
     usecase "Consultar histórico e detalhe\ndas próprias encomendas" as Historico
     usecase "Terminar sessão" as Sair
     usecase "Gerir categorias" as Categorias
-    usecase "Gerir produtos, preços,\nstock e imagens" as Produtos
+    usecase "Gerir produtos, preços e imagens" as Produtos
+    usecase "Gerir variantes e stock" as Variantes
+    usecase "Consultar indicadores de gestão" as Painel
     usecase "Consultar todas as encomendas" as Encomendas
     usecase "Atualizar estado da encomenda\nou cancelar" as Estado
     usecase "Gerir contas de administrador" as Contas
   }
   package "Linha de comandos" {
     usecase "Inicializar a base de dados" as Init
+    usecase "Migrar a base de dados" as Migrar
     usecase "Carregar catálogo\nde demonstração" as Demo
     usecase "Criar a conta Root" as CriarRoot
   }
@@ -46,10 +49,13 @@ Comprador -- Sair
 Administrador -- Sair
 Administrador -- Categorias
 Administrador -- Produtos
+Administrador -- Variantes
+Administrador -- Painel
 Administrador -- Encomendas
 Administrador -- Estado
 Root -- Contas
 Init -- Operador
+Migrar -- Operador
 Demo -- Operador
 CriarRoot -- Operador
 @enduml

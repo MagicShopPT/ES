@@ -1,4 +1,6 @@
-BEGIN;
+-- Esquema original. Em instalações novas, init_db aplica a migração de variantes
+-- dentro desta transação antes de confirmar a inicialização.
+BEGIN IMMEDIATE;
 
 CREATE TABLE IF NOT EXISTS utilizadores (
     id INTEGER PRIMARY KEY,
@@ -55,5 +57,3 @@ CREATE TABLE IF NOT EXISTS linhas_encomenda (
 CREATE TABLE IF NOT EXISTS cargas_demo (
     versao INTEGER PRIMARY KEY
 ) STRICT;
-
-COMMIT;

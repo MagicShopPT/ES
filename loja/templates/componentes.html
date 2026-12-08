@@ -26,6 +26,14 @@
   {% endif %}
 {% endmacro %}
 
+{% macro variant_label(variant, fallback='') -%}
+  {%- if variant.tamanho and variant.cor -%}
+    {{ variant.tamanho }} / {{ variant.cor }}
+  {%- else -%}
+    {{ variant.tamanho or variant.cor or fallback }}
+  {%- endif -%}
+{% endmacro %}
+
 {% macro product_cards(products, filters={}) %}
   <div class="product-grid">
     {% for product in products %}
@@ -52,14 +60,22 @@
       <thead><tr><th scope="col">Produto</th><th scope="col">Quantidade</th><th scope="col">Preço unitário</th><th scope="col">Subtotal</th></tr></thead>
       <tbody>
       {% for line in lines %}
-        {% if line.product is defined %}
+        {% if line.variant is defined %}
         <tr>
-          <th scope="row">{{ line.product.nome }}</th><td>{{ line.quantity }}</td>
-          <td>{{ line.product.preco_centimos | euros }}</td><td>{{ line.subtotal | euros }}</td>
+          <th scope="row">
+            {{ line.variant.nome }}
+            {% if line.variant.tamanho or line.variant.cor %}<span class="line-variant">{{ variant_label(line.variant) }}</span>{% endif %}
+          </th>
+          <td>{{ line.quantity }}</td>
+          <td>{{ line.variant.preco_centimos | euros }}</td><td>{{ line.subtotal | euros }}</td>
         </tr>
         {% else %}
         <tr>
-          <th scope="row">{{ line.nome_produto }}</th><td>{{ line.quantidade }}</td>
+          <th scope="row">
+            {{ line.nome_produto }}
+            {% if line.tamanho or line.cor %}<span class="line-variant">{{ variant_label(line) }}</span>{% endif %}
+          </th>
+          <td>{{ line.quantidade }}</td>
           <td>{{ line.preco_unitario_centimos | euros }}</td><td>{{ line.subtotal_centimos | euros }}</td>
         </tr>
         {% endif %}

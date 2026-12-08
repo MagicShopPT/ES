@@ -1,3 +1,6 @@
+from os import environ
+from pathlib import Path
+
 from flask import Flask
 from flask_wtf.csrf import CSRFProtect
 
@@ -5,7 +8,8 @@ from config import settings
 
 
 def create_app(overrides=None):
-    app = Flask(__name__)
+    instance = environ.get("LOJA_INSTANCE_PATH")
+    app = Flask(__name__, instance_path=str(Path(instance).resolve()) if instance else None)
     app.config.from_mapping(settings(app.instance_path))
     if overrides is not None:
         app.config.update(overrides)

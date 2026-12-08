@@ -1,6 +1,12 @@
 from .database import connection
 
 
+PRODUCT_FIELDS = """
+    p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa,
+    (SELECT COALESCE(SUM(v.stock), 0) FROM variantes_produto AS v
+     WHERE v.produto_id = p.id AND v.ativo = 1) AS stock
+"""
+
 PUBLIC_PRODUCT_ORDER = {
     None: "p.id",
     "nome": "catalog_name_key(p.nome), p.id",
@@ -13,7 +19,7 @@ PUBLIC_PRODUCT_ORDER = {
 def public_products(category_id=None, *, search="", sort=None):
     order_by = PUBLIC_PRODUCT_ORDER[sort]
     return connection().execute(
-        f"""SELECT p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa
+        f"""SELECT {PRODUCT_FIELDS}
            FROM produtos AS p JOIN categorias AS c ON p.categoria_id = c.id
            WHERE p.ativo = 1 AND c.ativo = 1 AND (? IS NULL OR c.id = ?)
              AND (? = '' OR instr(unicode_casefold(p.nome), unicode_casefold(?)) > 0)
@@ -30,18 +36,14 @@ def categories(only_active=False):
 
 def dashboard_stats():
     return connection().execute(
-        """SELECT product_stats.active_products, product_stats.low_stock,
-                  order_stats.pending_orders, order_stats.order_total_cents
-           FROM (
-               SELECT COUNT(*) FILTER (WHERE ativo = 1) AS active_products,
-                      COUNT(*) FILTER (WHERE stock <= 5) AS low_stock
-               FROM produtos
-           ) AS product_stats
-           CROSS JOIN (
-               SELECT COUNT(*) FILTER (WHERE estado = 'pendente') AS pending_orders,
-                      COALESCE(SUM(total_centimos) FILTER (WHERE estado <> 'cancelada'), 0) AS order_total_cents
-               FROM encomendas
-           ) AS order_stats"""
+        """SELECT
+               (SELECT COUNT(*) FROM produtos WHERE ativo = 1) AS active_products,
+               (SELECT COUNT(*) FROM variantes_produto AS v
+                JOIN produtos AS p ON p.id = v.produto_id JOIN categorias AS c ON c.id = p.categoria_id
+                WHERE v.ativo = 1 AND p.ativo = 1 AND c.ativo = 1 AND v.stock BETWEEN 0 AND 5) AS low_stock,
+               COUNT(*) FILTER (WHERE estado = 'pendente') AS pending_orders,
+               COALESCE(SUM(total_centimos) FILTER (WHERE estado <> 'cancelada'), 0) AS order_total_cents
+           FROM encomendas"""
     ).fetchone()
 
 
@@ -71,16 +73,18 @@ def product_by_name(category_id, name):
 
 
 def insert_product(category_id, name, description, cents, stock, image, active):
-    return connection().execute(
-        """INSERT INTO produtos (categoria_id, nome, descricao, preco_centimos, stock, imagem, ativo)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (category_id, name, description, cents, stock, image, active),
+    product_id = connection().execute(
+        """INSERT INTO produtos (categoria_id, nome, descricao, preco_centimos, imagem, ativo)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (category_id, name, description, cents, image, active),
     ).lastrowid
+    insert_variant(product_id, "", "", stock, True)
+    return product_id
 
 
 def product(product_id):
     return connection().execute(
-        """SELECT p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa
+        f"""SELECT {PRODUCT_FIELDS}
            FROM produtos AS p JOIN categorias AS c ON p.categoria_id = c.id WHERE p.id = ?""",
         (product_id,),
     ).fetchone()
@@ -88,7 +92,7 @@ def product(product_id):
 
 def all_products():
     return connection().execute(
-        """SELECT p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa
+        f"""SELECT {PRODUCT_FIELDS}
            FROM produtos AS p JOIN categorias AS c ON p.categoria_id = c.id ORDER BY p.id"""
     ).fetchall()
 
@@ -104,11 +108,59 @@ def update_category(category_id, name, description, active):
     )
 
 
-def update_product(product_id, category_id, name, description, cents, stock, image, active):
+def update_product(product_id, category_id, name, description, cents, image, active):
     connection().execute(
         """UPDATE produtos SET categoria_id = ?, nome = ?, descricao = ?, preco_centimos = ?,
-           stock = ?, imagem = ?, ativo = ?, revisao = revisao + 1 WHERE id = ?""",
-        (category_id, name, description, cents, stock, image, active, product_id),
+           imagem = ?, ativo = ?, revisao = revisao + 1 WHERE id = ?""",
+        (category_id, name, description, cents, image, active, product_id),
+    )
+
+
+def touch_product(product_id):
+    connection().execute("UPDATE produtos SET revisao = revisao + 1 WHERE id = ?", (product_id,))
+
+
+def product_variants(product_id, only_active=False):
+    return connection().execute(
+        """SELECT * FROM variantes_produto WHERE produto_id = ? AND (ativo = 1 OR ? = 0)
+           ORDER BY id""",
+        (product_id, only_active),
+    ).fetchall()
+
+
+def variant(variant_id):
+    return connection().execute(
+        """SELECT v.*, p.nome, p.imagem, p.preco_centimos, p.ativo AS produto_ativo,
+                  c.ativo AS categoria_ativa
+           FROM variantes_produto AS v JOIN produtos AS p ON v.produto_id = p.id
+           JOIN categorias AS c ON p.categoria_id = c.id WHERE v.id = ?""",
+        (variant_id,),
+    ).fetchone()
+
+
+def variant_options_exist(product_id, size, color, exclude_id):
+    return connection().execute(
+        """SELECT 1 FROM variantes_produto
+           WHERE produto_id = ? AND id IS NOT ?
+             AND unicode_casefold(tamanho) = unicode_casefold(?) AND unicode_casefold(cor) = unicode_casefold(?)
+           LIMIT 1""",
+        (product_id, exclude_id, size, color),
+    ).fetchone() is not None
+
+
+def insert_variant(product_id, size, color, stock, active):
+    return connection().execute(
+        """INSERT INTO variantes_produto (produto_id, tamanho, cor, stock, ativo)
+           VALUES (?, ?, ?, ?, ?)""",
+        (product_id, size, color, stock, active),
+    ).lastrowid
+
+
+def update_variant(variant_id, size, color, stock, active):
+    connection().execute(
+        """UPDATE variantes_produto SET tamanho = ?, cor = ?, stock = ?, ativo = ?, revisao = revisao + 1
+           WHERE id = ?""",
+        (size, color, stock, active, variant_id),
     )
 
 
@@ -171,7 +223,7 @@ def order_by_token(buyer_id, token):
 
 def order_lines(order_id):
     return connection().execute(
-        "SELECT * FROM linhas_encomenda WHERE encomenda_id = ? ORDER BY produto_id", (order_id,)
+        "SELECT * FROM linhas_encomenda WHERE encomenda_id = ? ORDER BY produto_id, variante_id", (order_id,)
     ).fetchall()
 
 
@@ -182,25 +234,28 @@ def insert_order(buyer_id, total, token):
     ).lastrowid
 
 
-def insert_order_line(order_id, product_id, name, quantity, cents):
+def insert_order_line(order_id, variant, quantity):
     connection().execute(
         """INSERT INTO linhas_encomenda
-           (encomenda_id, produto_id, nome_produto, quantidade, preco_unitario_centimos)
-           VALUES (?, ?, ?, ?, ?)""",
-        (order_id, product_id, name, quantity, cents),
+           (encomenda_id, produto_id, variante_id, nome_produto, tamanho, cor, quantidade, preco_unitario_centimos)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (order_id, variant["produto_id"], variant["id"], variant["nome"], variant["tamanho"], variant["cor"],
+         quantity, variant["preco_centimos"]),
     )
 
 
-def take_stock(product_id, quantity):
+def take_stock(variant_id, quantity):
     return connection().execute(
-        "UPDATE produtos SET stock = stock - ?, revisao = revisao + 1 WHERE id = ? AND stock >= ?",
-        (quantity, product_id, quantity),
+        """UPDATE variantes_produto SET stock = stock - ?, revisao = revisao + 1
+           WHERE id = ? AND ativo = 1 AND stock >= ?""",
+        (quantity, variant_id, quantity),
     ).rowcount == 1
 
 
-def restore_stock(product_id, quantity):
+def restore_stock(variant_id, quantity):
     connection().execute(
-        "UPDATE produtos SET stock = stock + ?, revisao = revisao + 1 WHERE id = ?", (quantity, product_id)
+        "UPDATE variantes_produto SET stock = stock + ?, revisao = revisao + 1 WHERE id = ?",
+        (quantity, variant_id),
     )
 
 

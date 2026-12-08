@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "componentes.html" import variant_label %}
+{% block title %}Variantes de {{ product.nome }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Percurso">
+  <a href="{{ url_for('admin.dashboard') }}">Gestão</a>
+  <a href="{{ url_for('admin.product_list') }}">Produtos</a>
+  <a href="{{ url_for('admin.product_form', product_id=product.id) }}">{{ product.nome }}</a>
+</nav>
+<header class="page-heading">
+  <h1>Variantes</h1>
+  <p>{{ product.nome }} · {{ product.preco_centimos | euros }} por unidade</p>
+  <p>Stock total <strong>{{ variants | sum(attribute='stock') }}</strong> · Stock de variantes ativas <strong>{{ variants | selectattr('ativo') | sum(attribute='stock') }}</strong></p>
+</header>
+<p class="section-heading"><a class="button" href="{{ url_for('admin.variant_form', product_id=product.id) }}">Nova variante</a></p>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th scope="col">Variante</th><th scope="col">Stock</th><th scope="col">Estado</th></tr></thead>
+    <tbody>
+      {% for variant in variants %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('admin.variant_form', product_id=product.id, variant_id=variant.id) }}">{{ variant_label(variant, 'Padrão') }}</a></th>
+          <td>{{ variant.stock }}</td>
+          <td>{{ 'Ativa' if variant.ativo else 'Inativa' }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

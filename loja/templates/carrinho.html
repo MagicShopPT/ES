@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "componentes.html" import csrf, product_image %}
+{% from "componentes.html" import csrf, product_image, variant_label %}
 {% block title %}Carrinho{% endblock %}
 {% block content %}
 <header class="page-heading">
@@ -10,24 +10,27 @@
   <ul class="cart-lines" aria-label="Artigos no carrinho">
   {% for line in lines %}
     <li class="cart-line">
-      {% if line.product %}{{ product_image(line.product, 'cart-photo') }}{% endif %}
+      {% if line.variant %}{{ product_image(line.variant, 'cart-photo') }}{% endif %}
       <div class="cart-line-copy">
-        <h2>{{ line.product.nome if line.product else 'Produto indisponível' }}</h2>
-        {% if line.product %}<p class="hint">{{ line.product.preco_centimos | euros }} por unidade</p>{% endif %}
+        <h2>{{ line.variant.nome if line.variant else 'Variante indisponível' }}</h2>
+        {% if line.variant %}
+          {% if line.variant.tamanho or line.variant.cor %}<p class="line-variant">{{ variant_label(line.variant) }}</p>{% endif %}
+          <p class="hint">{{ line.variant.preco_centimos | euros }} por unidade</p>
+        {% endif %}
         {% if line.problem %}<p class="field-error">{{ line.problem }}</p>{% endif %}
         <div class="cart-controls">
-          {% if line.product and line.product.ativo and line.product.categoria_ativa and line.product.stock %}
-          <form class="inline-form" method="post" action="{{ url_for('shop.update_cart', product_id=line.id) }}">
+          {% if line.variant and line.variant.ativo and line.variant.produto_ativo and line.variant.categoria_ativa and line.variant.stock %}
+          <form class="inline-form" method="post" action="{{ url_for('shop.update_cart', variant_id=line.id) }}">
             {{ csrf() }}
-            <label class="visually-hidden" for="quantity-{{ line.id }}">Quantidade de {{ line.product.nome }}</label>
+            <label class="visually-hidden" for="quantity-{{ line.id }}">Quantidade de {{ line.variant.nome }} {{ variant_label(line.variant) }}</label>
             <input class="quantity" id="quantity-{{ line.id }}" type="number" name="quantidade" value="{{ line.quantity }}"
-                   min="1" max="{{ [line.product.stock, 1000000]|min }}" step="1" required>
+                   min="1" max="{{ [line.variant.stock, 1000000]|min }}" step="1" required>
             <button class="button secondary small" name="acao" value="atualizar">Atualizar</button>
           </form>
           {% else %}
             <span class="hint">Quantidade {{ line.quantity }}</span>
           {% endif %}
-          <form method="post" action="{{ url_for('shop.update_cart', product_id=line.id) }}">
+          <form method="post" action="{{ url_for('shop.update_cart', variant_id=line.id) }}">
             {{ csrf() }}
             <button class="text-button remove" name="acao" value="remover">Remover</button>
           </form>

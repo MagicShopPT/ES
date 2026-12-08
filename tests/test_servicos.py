@@ -31,7 +31,7 @@ def test_quantidade_invalida(quantity):
 def edit_product(product, **changes):
     values = {
         "name": product["nome"], "description": product["descricao"], "category_id": product["categoria_id"],
-        "price": "24,90", "stock": product["stock"], "active": True, "product_id": product["id"],
+        "price": "24,90", "stock": None, "active": True, "product_id": product["id"],
         "expected_revision": product["revisao"],
     }
     return services.save_product(**(values | changes))
@@ -96,13 +96,79 @@ def test_total_preco_historico_e_confirmacao_repetida(app, password):
         assert history[0]["subtotal_centimos"] == 4980
 
 
+def test_variantes_normalizam_espacos_maiusculas_e_valores_opcionais(app):
+    with app.app_context():
+        standard, = services.product_variants(1)
+        assert (standard["tamanho"], standard["cor"], standard["stock"]) == ("", "", 18)
+        medium = services.save_variant(1, " M ", " A\u0301gua  Marinha ", 8, True)
+        large = services.save_variant(1, "L", "Água Marinha", 4, True)
+        black = services.save_variant(1, "M", "Preta", 3, True)
+        assert [variant["id"] for variant in services.product_variants(1)] == [standard["id"], medium, large, black]
+        assert repository.variant(medium)["cor"] == "Água Marinha"
+        assert services.product(1)["stock"] == 33
+        with pytest.raises(ValidationError, match="Já existe"):
+            services.save_variant(1, "m", "água marinha", 9, True)
+        with pytest.raises(ValidationError, match="Já existe"):
+            services.save_variant(1, "  ", None, 9, True)
+        with pytest.raises(ValidationError, match="inteiro"):
+            services.save_variant(1, "XL", None, -1, True)
+
+
+def test_compra_e_cancelamento_preservam_historico_e_stock_por_variante(app, password):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        medium = services.save_variant(1, "M", "Preta", 8, True)
+        large = services.save_variant(1, "L", "Preta", 4, True)
+        cart = services.add_product_to_cart({}, 1, str(medium), 2)
+        cart = services.add_product_to_cart(cart, 1, str(large), 1)
+        lines, total = services.cart_summary(cart)
+        assert [line["variant"]["preco_centimos"] for line in lines] == [2490, 2490]
+        assert total == 7470
+        token = uuid4().hex
+        order_id = place_order(buyer, cart, token)
+        assert services.confirm_order(buyer, {}, token, None) == order_id
+        assert repository.variant(medium)["stock"] == 6
+        assert repository.variant(large)["stock"] == 3
+        assert repository.variant(1)["stock"] == 18
+
+        services.save_variant(1, "XL", "Branca", 6, False, medium, expected_revision=1)
+        edit_product(services.product(1), price="39,90", name="Nova designação")
+        order, history = services.order_details(order_id, buyer_id=buyer)
+        assert order["total_centimos"] == 7470
+        assert [(line["tamanho"], line["cor"], line["quantidade"], line["preco_unitario_centimos"])
+                for line in history] == [("M", "Preta", 2, 2490), ("L", "Preta", 1, 2490)]
+        assert {line["nome_produto"] for line in history} == {"T-shirt Lua de Ferro"}
+        services.change_order_status(order_id, "cancelada")
+        assert repository.variant(medium)["stock"] == 8
+        assert repository.variant(large)["stock"] == 4
+        with pytest.raises(ValidationError, match="mudança de estado"):
+            services.change_order_status(order_id, "cancelada")
+        assert repository.variant(medium)["stock"] == 8
+
+
+def test_confirmacao_exige_rever_opcao_editada(app, password):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        variant_id = services.save_variant(1, "M", None, 8, True)
+        cart = services.add_product_to_cart({}, 1, str(variant_id), 2)
+        quote = quote_for(cart)
+        services.save_variant(1, "L", "Preta", 8, True, variant_id, expected_revision=0)
+        with pytest.raises(ValidationError, match="Reveja"):
+            services.confirm_order(buyer, cart, uuid4().hex, quote)
+        assert repository.variant(variant_id)["stock"] == 8
+        assert services.orders(buyer) == []
+
+
 @pytest.mark.parametrize("change", [{"price": "25,90"}, {"active": False}, {"stock": 0}])
 def test_confirmacao_revalida_o_carrinho(app, password, change):
     with app.app_context():
         buyer = accounts.register_buyer("comprador@example.test", password)
         cart = {"1": 2}
         quote = quote_for(cart)
-        edit_product(services.product(1), **change)
+        if "stock" in change:
+            services.save_variant(1, None, None, change["stock"], True, variant_id=1, expected_revision=0)
+        else:
+            edit_product(services.product(1), **change)
         with pytest.raises(ValidationError):
             services.confirm_order(buyer, cart, uuid4().hex, quote)
         assert services.orders(buyer) == []
@@ -112,10 +178,10 @@ def test_confirmacao_revalida_o_carrinho(app, password, change):
 def test_falha_a_gravar_linha_anula_a_encomenda_e_stock(app, password, monkeypatch):
     insert_order_line = repository.insert_order_line
 
-    def reject_second_line(order_id, product_id, *details):
-        if product_id == 2:
+    def reject_second_line(order_id, variant, quantity):
+        if variant["id"] == 2:
             raise sqlite3.IntegrityError("Falha de escrita simulada pelo teste.")
-        return insert_order_line(order_id, product_id, *details)
+        return insert_order_line(order_id, variant, quantity)
 
     with app.app_context():
         buyer = accounts.register_buyer("comprador@example.test", password)
@@ -153,7 +219,8 @@ def test_cancelamento_restaura_stock_uma_vez_e_estados_validos(app, password):
 def test_encomendas_concorrentes_nao_excedem_stock(app, password):
     with app.app_context():
         buyers = [accounts.register_buyer(f"comprador{i}@example.test", password) for i in (1, 2)]
-        cart = {"1": 12}
+        variant_id = services.save_variant(1, "M", "Preta", 18, True)
+        cart = {str(variant_id): 12}
         quote = quote_for(cart)
     start = Barrier(2, timeout=5)
 
@@ -171,7 +238,8 @@ def test_encomendas_concorrentes_nao_excedem_stock(app, password):
     assert sum(isinstance(result, int) for result in outcomes) == 1
     assert any(isinstance(result, str) and "Stock insuficiente" in result for result in outcomes)
     with app.app_context():
-        assert services.product(1)["stock"] == 6
+        assert repository.variant(variant_id)["stock"] == 6
+        assert repository.variant(1)["stock"] == 18
         assert len(services.orders()) == 1
 
 
@@ -179,9 +247,12 @@ def test_edicao_antiga_nao_sobrescreve_stock(app, password):
     with app.app_context():
         buyer = accounts.register_buyer("comprador@example.test", password)
         original = services.product(1)
+        original_variant = repository.variant(1)
         place_order(buyer, {"1": 2})
         with pytest.raises(ValidationError, match="atualizado entretanto"):
-            edit_product(original, stock=25)
+            edit_product(original, name="Alteração desatualizada")
+        with pytest.raises(ValidationError, match="atualizada entretanto"):
+            services.save_variant(1, "", "", 25, True, variant_id=1, expected_revision=original_variant["revisao"])
         assert services.product(1)["stock"] == 16
 
 

@@ -1,5 +1,16 @@
 {% extends "base.html" %}
-{% from "componentes.html" import csrf, field_error, form_error, invalid, product_image %}
+{% from "componentes.html" import csrf, field_error, form_error, invalid, product_image, variant_label %}
+{% macro variant_select(variants, selection, error, disabled=false) %}
+  <label for="variante_id">Variante</label>
+  <select id="variante_id" name="variante_id" required{% if disabled %} disabled{% endif %}{{ invalid(error, 'variante_id') }}>
+    <option value="">Selecione uma variante</option>
+    {% for variant in variants %}
+      <option value="{{ variant.id }}"{% if variant.id|string == selection %} selected{% endif %}{% if not variant.stock %} disabled{% endif %}>
+        {{ variant_label(variant, 'Padrão') }} · {{ '%s em stock'|format(variant.stock) if variant.stock else 'Esgotada' }}
+      </option>
+    {% endfor %}
+  </select>
+{% endmacro %}
 {% block title %}{{ product.nome }}{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Percurso">
@@ -14,20 +25,36 @@
     <p class="detail-price">{{ product.preco_centimos | euros }}</p>
     {% if product.descricao %}<p class="description">{{ product.descricao }}</p>{% endif %}
     {{ form_error(error) }}
-    {% if product.stock %}
-      <p class="availability">{{ product.stock }} em stock</p>
+    {% set max_stock = variants | map(attribute='stock') | max | default(0) %}
+    {% if max_stock %}
       <form class="product-order" method="post" action="{{ url_for('shop.add_to_cart', product_id=product.id, **filters) }}">
         {{ csrf() }}
+        {% if variants | length == 1 %}
+          {% set variant = variants[0] %}
+          <input type="hidden" name="variante_id" value="{{ variant.id }}">
+          {% if variant.tamanho %}<p>Tamanho <strong>{{ variant.tamanho }}</strong></p>{% endif %}
+          {% if variant.cor %}<p>Cor <strong>{{ variant.cor }}</strong></p>{% endif %}
+          <p class="availability">{{ variant.stock }} em stock</p>
+        {% else %}
+          {{ variant_select(variants, selection|default(''), error) }}
+        {% endif %}
+        {{ field_error(error, 'variante_id') }}
         <label for="quantidade">Quantidade</label>
         <div class="form-actions">
-          <input id="quantidade" class="quantity" type="number" name="quantidade" min="1" max="{{ [product.stock, 1000000]|min }}" step="1" value="{{ quantity|default(1) }}" required{{ invalid(error, 'quantidade') }}>
+          <input id="quantidade" class="quantity" type="number" name="quantidade" min="1" max="{{ [max_stock, 1000000]|min }}" step="1" value="{{ quantity|default(1) }}" required{{ invalid(error, 'quantidade') }}>
           <button class="button" type="submit">Adicionar ao carrinho</button>
         </div>
         {{ field_error(error, 'quantidade') }}
       </form>
     {% else %}
+      {% if variants | length > 1 %}
+        {{ variant_select(variants, '', error, disabled=true) }}
+      {% elif variants and (variants[0].tamanho or variants[0].cor) %}
+        <p>{{ variant_label(variants[0]) }}</p>
+      {% endif %}
+      {{ field_error(error, 'variante_id') }}
       {{ field_error(error, 'quantidade') }}
-      <p class="status muted-status">Esgotado</p>
+      <p class="status muted-status">{{ 'Esgotado' if variants else 'Indisponível' }}</p>
     {% endif %}
   </section>
 </div>

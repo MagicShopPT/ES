@@ -39,9 +39,28 @@ python -m flask --app app seed-demo
 python -m flask --app app create-root
 ```
 
-- `init-db` cria as tabelas em `instance/loja.sqlite3` e preserva os dados existentes.
+- `init-db` cria o esquema atual numa base de dados nova. Para uma base anterior às variantes, use o procedimento de migração abaixo.
 - `seed-demo` carrega T-shirts, bonés, gorros, patches, playmats e pins, com dois produtos fictícios por categoria numa base de dados nova. A carga pode ser repetida sem duplicar o catálogo nem repor o stock. Este comando pode ser omitido para começar com uma loja vazia.
 - `create-root` solicita um e-mail e pede a palavra-passe duas vezes sem a mostrar no terminal. Use uma palavra-passe de 12 a 128 caracteres e um e-mail fictício, por exemplo `root@example.test`. O comando aceita uma única conta Root. Entre na loja com essa conta e abra **Gestão → Administradores** para criar as restantes contas de gestão.
+
+### Ensaiar a migração de uma base existente
+
+Com o Flask parado, crie uma cópia de ensaio a partir da cópia de segurança. A opção `--database` indica o ficheiro a atualizar.
+
+```powershell
+New-Item -ItemType Directory -Force -Path ".test_temp" | Out-Null
+$lojaOrigem = Read-Host "Caminho da cópia de segurança SQLite"
+$lojaEnsaio = New-Item -ItemType Directory -Path (Join-Path ".test_temp" ("migracao-" + [guid]::NewGuid()))
+$lojaCopia = Join-Path $lojaEnsaio.FullName "loja.sqlite3"
+Copy-Item -LiteralPath $lojaOrigem -Destination $lojaCopia
+python -m loja.migrations --database $lojaCopia
+```
+
+O comando atualiza a versão SQLite de 0 para 1. Cria uma variante padrão por produto com o stock original, liga as linhas históricas a essa variante e confere o stock por produto, os totais das encomendas e as chaves estrangeiras. A coluna antiga de stock é removida dentro da mesma transação. Se uma verificação falhar, o SQLite reverte as alterações. A segunda execução mantém os dados de um esquema já atualizado.
+
+Para abrir a cópia com a aplicação, defina `$env:LOJA_INSTANCE_PATH = $lojaEnsaio.FullName` antes de arrancar o Flask. As imagens locais da instância ficam na subpasta `imagens`. Para testar com dados fictícios, aponte `LOJA_INSTANCE_PATH` para uma pasta vazia e execute os comandos da secção de inicialização.
+
+Para recuperar um ensaio, recomece com uma cópia nova da base original. A migração da base real exige autorização e uma cópia consistente imediatamente anterior à alteração. Caso seja necessário voltar ao esquema anterior após uma implantação, preserve a base migrada separadamente antes de restaurar a cópia pré-migração e o código anterior. Encomendas registadas após a migração devem ser reconciliadas a partir da base preservada.
 
 ## Executar
 
@@ -57,7 +76,7 @@ Abra [a loja local](http://127.0.0.1:5000). Para experimentar uma encomenda, use
 | --- | --- |
 | Visitante | Consultar a página inicial e cada produto. Pesquisar no catálogo por nome, filtrar por categoria e ordenar os resultados. Adicionar artigos ao carrinho, alterar quantidades e remover artigos. Registar-se como comprador ou iniciar sessão. |
 | Comprador | Confirmar encomendas sem pagamento online e consultar apenas o histórico e o detalhe das próprias encomendas. |
-| Administrador | Consultar os indicadores de gestão. Criar, consultar, editar, ativar e desativar categorias e produtos. Gerir stock, preços e imagens. Consultar encomendas e avançar o estado ou cancelar quando permitido. |
+| Administrador | Consultar os indicadores de gestão. Criar, consultar, editar, ativar e desativar categorias, produtos e variantes. Gerir stock por variante, preços por produto e imagens. Consultar encomendas e avançar o estado ou cancelar quando permitido. |
 | Root | Efetuar as operações de gestão comercial e criar, consultar, editar, ativar e desativar contas de administrador. Pode redefinir a palavra-passe dessas contas. |
 
 ### Pesquisa no catálogo
@@ -72,13 +91,19 @@ O catálogo aceita parâmetros GET que podem ser combinados no mesmo URL, como e
 
 ### Painel de gestão
 
-Em **Gestão**, Root e Administrador podem consultar o número de produtos ativos, de encomendas pendentes e de produtos com 0 a 5 unidades em stock, incluindo os esgotados e os inativos. O total em euros corresponde à soma dos valores registados das encomendas não canceladas.
+Em **Gestão**, Root e Administrador podem consultar o número de produtos ativos e de encomendas pendentes. **Variantes com stock reduzido** conta variantes ativas de produtos e categorias ativos com 0 a 5 unidades. O total em euros soma os valores registados das encomendas não canceladas.
+
+### Tamanhos, cores e stock
+
+Em **Gestão → Produtos → Editar → Gerir variantes e stock**, pode editar a variante padrão ou criar combinações de tamanho e cor. Deixe os dois campos vazios para uma variante padrão. A página mostra o stock individual, a soma de todas as variantes e a soma das variantes ativas.
+
+Para ensaiar uma compra, altere a variante padrão de uma T-shirt para **M / Preta** e crie **L / Preta** com stock. Adicione ambas a partir da ficha e confirme a encomenda como comprador. No backoffice, cancele a encomenda e confira a reposição do stock nas duas variantes.
 
 ### Regras principais
 
-- Preços e totais são inteiros em cêntimos. Cada linha da encomenda conserva o preço unitário e o nome do produto na data da compra.
-- O carrinho pertence à sessão. Pode ter até 30 artigos distintos. Uma categoria inativa oculta os seus produtos. As disponibilidades e os preços são revistos na finalização e verificados de novo na confirmação.
-- A confirmação cria uma encomenda **Pendente** e desconta stock na mesma transação SQLite. Uma confirmação repetida com o mesmo token devolve a encomenda já criada. A edição de um produto em gestão verifica a revisão atual para evitar sobrescrever alterações de stock entretanto registadas.
+- O preço em cêntimos pertence ao produto e é comum às variantes. Cada linha da encomenda conserva o nome, o tamanho, a cor e o preço unitário registados na compra.
+- O carrinho pertence à sessão e aceita até 30 variantes distintas. Só se pode encomendar uma variante ativa com stock suficiente de um produto e categoria ativos. O stock disponível no catálogo soma as variantes ativas.
+- A confirmação cria uma encomenda **Pendente** e desconta stock por variante na mesma transação SQLite. Uma confirmação repetida com o mesmo token devolve a encomenda já criada. As revisões do produto e da variante protegem edições de gestão contra alterações concorrentes.
 - Uma encomenda **Pendente** pode passar a **Em preparação** ou **Cancelada**. Uma encomenda **Em preparação** pode passar a **Enviada** ou **Cancelada**. **Enviada** e **Cancelada** são estados finais. A confirmação do cancelamento repõe o stock uma única vez.
 - Todos os formulários POST exigem um token CSRF. O servidor verifica os perfis nas operações de gestão e a propriedade das encomendas do comprador. As palavras-passe são guardadas como hashes do Werkzeug.
 - O formulário de produto aceita uma imagem JPEG, PNG ou WebP, com dimensões até 4096 × 4096 e um limite de 5 MB para o pedido. As imagens carregadas são convertidas para WebP com um nome gerado e guardadas em `instance/imagens/`. A origem das imagens iniciais está descrita em [docs/imagens.md](docs/imagens.md).
@@ -89,7 +114,7 @@ Em **Gestão**, Root e Administrador podem consultar o número de produtos ativo
 python -m pytest -q
 ```
 
-A suite usa uma base de dados e uma pasta de imagens temporárias por teste. Os testes de serviço cobrem preços, quantidades, disponibilidade, totais, preço histórico, registo, permissões, persistência, transações e concorrência de stock. Os testes HTTP usam o cliente Flask para percorrer o catálogo, o carrinho, a autenticação, as encomendas, a gestão e o carregamento de imagens. Exercitam também a proteção CSRF e os acessos proibidos.
+A suite usa bases de dados e pastas de imagens temporárias. Cobre catálogo, permissões, variantes, carrinho, histórico, confirmação, cancelamento e concorrência de stock. Os testes de migração criam uma base com o esquema anterior para verificar a conservação dos dados, a repetição do comando e o rollback em caso de falha.
 
 ## Estrutura do projeto
 
@@ -113,7 +138,8 @@ ES/
 │   ├── demo.py              Dados fictícios
 │   ├── repository.py        Consultas SQL parametrizadas
 │   ├── database.py          Ligações, transações e comando init-db
-│   ├── schema.sql          Esquema SQLite
+│   ├── schema.sql          Esquema SQLite de base
+│   ├── migrations.py       Migração SQLite para stock por variante
 │   ├── templates/          Páginas Jinja, incluindo gestao/
 │   └── static/             CSS e imagens originais de demonstração
 ├── tests/                  Fixtures, testes de serviço e testes HTTP
@@ -124,7 +150,7 @@ ES/
 ### Como comunicam as três camadas
 
 1. **Apresentação.** A rota Flask lê os campos do formulário e identifica o utilizador da sessão. Chama os serviços e depois apresenta a resposta num template Jinja ou redireciona o utilizador.
-2. **Lógica da aplicação.** Os serviços aplicam as regras. Ao confirmar uma encomenda, verificam que o comprador está ativo, conferem os produtos, o stock e os preços revistos e pedem ao repositório para gravar a encomenda e baixar o stock.
+2. **Lógica da aplicação.** Os serviços aplicam as regras. Ao confirmar uma encomenda, verificam que o comprador está ativo, conferem as variantes, o stock e os preços revistos e pedem ao repositório para gravar a encomenda e baixar o stock por variante.
 3. **Persistência.** O repositório executa SQL parametrizado. `database.py` fornece a ligação SQLite com chaves estrangeiras ativadas e empacota as escritas numa transação. A rota só recebe o identificador da encomenda se a operação concluir.
 
 ## Documentação académica
@@ -138,4 +164,4 @@ O [diretório de diagramas](docs/diagramas/) contém casos de uso, modelo de dom
 - O fluxo é local e académico. Não integra pagamentos, faturação, moradas de entrega ou transportadoras. O estado de envio é atualizado manualmente pela gestão.
 - O e-mail identifica a conta. Não existe verificação por e-mail nem recuperação automática de palavras-passe.
 - O carrinho usa o cookie da sessão do navegador. Não é sincronizado entre dispositivos, não reserva stock e é limpo ao terminar sessão. As encomendas confirmadas ficam na base de dados.
-- O catálogo trabalha com um preço e um stock por produto, sem seleção de tamanhos ou variantes na mesma ficha. As datas das encomendas são apresentadas em UTC.
+- As datas das encomendas são apresentadas em UTC.

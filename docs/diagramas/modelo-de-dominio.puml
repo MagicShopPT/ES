@@ -22,8 +22,14 @@ class Produto {
   nome
   descrição
   preço em cêntimos
-  stock
+  stock total {derivado}
   imagem
+  ativo
+}
+class "Variante de produto" as Variante {
+  tamanho
+  cor
+  stock
   ativo
 }
 class Carrinho <<sessão Flask>>
@@ -44,6 +50,7 @@ enum Estado {
 }
 class "Linha de encomenda" as Linha {
   nome histórico do produto
+  tamanho e cor históricos
   quantidade
   preço unitário histórico em cêntimos
   subtotal em cêntimos
@@ -51,10 +58,17 @@ class "Linha de encomenda" as Linha {
 
 Utilizador --> Perfil
 Categoria "1" -- "0..*" Produto
+Produto "1" *-- "1..*" Variante
 Carrinho "1" *-- "0..*" Artigo
-Artigo "0..*" --> "1" Produto
+Artigo "0..*" --> "1" Variante
 Utilizador "1" -- "0..*" Encomenda : comprador
 Encomenda "1" *-- "1..*" Linha
 Linha "0..*" --> "1" Produto
+Linha "0..*" --> "1" Variante
 Encomenda --> Estado
+note right of Produto
+  Preço comum a todas as variantes.
+  Stock disponível calculado a partir
+  das variantes ativas.
+end note
 @enduml

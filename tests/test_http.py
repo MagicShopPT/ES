@@ -246,9 +246,14 @@ def test_painel_administrador_conta_produtos_stock_e_encomendas(empty_app, passw
         accounts.save_administrator(root, "admin@example.test", password)
         buyer = accounts.register_buyer("comprador@example.test", password)
         category = services.save_category("Acessórios", "", True)
+        limited = services.save_product("Stock no limite", "", category, "10", 5, True)
+        services.save_variant(limited, "M", "", 4, True)
+        services.save_variant(limited, "L", "", 0, False)
+        archived_category = services.save_category("Categoria arquivada", "", True)
+        services.save_product("Produto em categoria inativa", "", archived_category, "10", 0, True)
+        services.save_category("Categoria arquivada", "", False, archived_category)
         for name, stock, active in (
             ("Esgotado", 0, True),
-            ("Stock no limite", 5, True),
             ("Stock acima do limite", 6, True),
             ("Ativo com stock", 12, True),
             ("Inativo em stock reduzido", 4, False),
@@ -269,9 +274,10 @@ def test_painel_administrador_conta_produtos_stock_e_encomendas(empty_app, passw
     response = admin.get("/gestao/")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert '<dd id="active-products">4</dd>' in html
+    assert '<dd id="active-products">5</dd>' in html
     assert '<dd id="pending-orders">1</dd>' in html
     assert '<dd id="low-stock">3</dd>' in html
+    assert "Variantes com stock reduzido" in html
     assert '<dd id="order-total">1 236,89 €</dd>' in html
     for path in ("categorias", "produtos", "encomendas"):
         assert f'href="/gestao/{path}"' in html
@@ -318,7 +324,7 @@ def test_gestao_de_catalogo_e_upload_real(app, client, password):
     assert client.get(f"/imagens/{filename}").mimetype == "image/webp"
     assert client.get("/catalogo?categoria=7").get_data(as_text=True).count('class="product-card"') == 1
     assert client.get("/gestao/produtos/13").status_code == 200
-    change = fields | {"nome": "Dado de pedra", "preco": "4,50", "stock": "12", "revisao": "0"}
+    change = fields | {"nome": "Dado de pedra", "preco": "4,50", "revisao": "0"}
     assert form(client, "/gestao/produtos/13", **change).location == "/gestao/produtos"
     assert "4,50 €" in client.get("/produtos/13").get_data(as_text=True)
     assert form(client, "/gestao/categorias/7", nome="Dados").status_code == 422
@@ -351,3 +357,114 @@ def test_gestao_de_encomendas_requer_confirmacao_para_cancelar(app, client, pass
     assert form(admin, path, estado="cancelada", confirmar="1").status_code == 303
     with app.app_context():
         assert services.product(1)["stock"] == 18
+
+
+def test_gestao_de_variantes(app, client, password):
+    with app.app_context():
+        root_id = accounts.create_root("root@example.test", password)
+        accounts.save_administrator(root_id, "admin@example.test", password)
+        accounts.register_buyer("comprador@example.test", password)
+    path = "/gestao/produtos/1/variantes"
+    assert client.get(path).location == "/entrar"
+    buyer = app.test_client()
+    assert login(buyer, "comprador@example.test", password).location == "/"
+    assert buyer.get(path).status_code == 403
+    root = app.test_client()
+    assert login(root, "root@example.test", password).location == "/gestao/"
+    assert root.get(path).status_code == 200
+
+    assert login(client, "admin@example.test", password).location == "/gestao/"
+    assert path in client.get("/gestao/produtos/1").get_data(as_text=True)
+    create = f"{path}/nova"
+    fields = {"tamanho": "M", "cor": "Preta", "stock": "6", "ativo": "1"}
+    assert form(client, create, **(fields | {"stock": "-1"})).status_code == 422
+    assert form(client, create, **fields).location == path
+    assert form(client, create, **fields).status_code == 422
+    edit = f"{path}/13"
+    assert client.get("/gestao/produtos/2/variantes/13").status_code == 404
+    assert "M / Preta" in client.get(path).get_data(as_text=True)
+    update = {"tamanho": "L", "cor": "Branca", "stock": "7", "revisao": "0"}
+    assert form(client, edit, **update).status_code == 422
+    assert form(client, edit, **update, confirmar="1").location == path
+    saved = client.get(path).get_data(as_text=True)
+    assert "L / Branca" in saved
+    assert "Stock total <strong>25</strong>" in saved
+    assert "Stock de variantes ativas <strong>18</strong>" in saved
+    assert form(client, edit, **(update | {"revisao": "1"}), ativo="1").location == path
+    with app.app_context():
+        assert repository.variant(13)["ativo"] == 1
+        assert services.product(1)["stock"] == 25
+
+
+def test_ficha_carrinho_e_encomenda_com_variantes(app, client, password):
+    with app.app_context():
+        medium = services.save_variant(1, "M", "Preta", 5, True)
+        large = services.save_variant(1, "L", "Preta", 3, True)
+        sold_out = services.save_variant(1, "XL", "Preta", 0, True)
+        inactive = services.save_variant(1, "M", "Azul", 9, False)
+    path = "/carrinho/adicionar/1"
+    detail = client.get("/produtos/1")
+    html = detail.get_data(as_text=True)
+    assert "M / Preta · 5 em stock" in html
+    assert f'<option value="{sold_out}" disabled>' in html
+    assert "XL / Preta · Esgotada" in html
+    assert "M / Azul" not in html
+    csrf = hidden(detail)
+    for selection in ("", "2", str(sold_out), str(inactive)):
+        assert client.post(path, data={"csrf_token": csrf, "quantidade": "1", "variante_id": selection}).status_code == 422
+    for variant_id, quantity in ((medium, "2"), (large, "1")):
+        added = client.post(path, data={"csrf_token": csrf, "quantidade": quantity, "variante_id": variant_id})
+        assert added.status_code == 303 and added.location == "/carrinho"
+
+    cart = client.get("/carrinho")
+    assert cart.get_data(as_text=True).count('class="cart-line"') == 2
+    assert "74,70 €" in cart.get_data(as_text=True)
+    assert client.post(f"/carrinho/{large}", data={
+        "csrf_token": hidden(cart), "acao": "atualizar", "quantidade": "2",
+    }).status_code == 303
+    assert "99,60 €" in client.get("/carrinho").get_data(as_text=True)
+
+    assert register(client, "comprador@example.test", password).status_code == 303
+    assert login(client, "comprador@example.test", password).status_code == 303
+    review = client.get("/finalizar")
+    assert "M / Preta" in review.get_data(as_text=True)
+    assert "L / Preta" in review.get_data(as_text=True)
+    order = client.post("/finalizar", data={"csrf_token": hidden(review), "confirmacao": hidden(review, "confirmacao")})
+    assert order.location == "/encomendas/1"
+    history = client.get(order.location).get_data(as_text=True)
+    assert "M / Preta" in history and "L / Preta" in history and "99,60 €" in history
+
+
+@pytest.mark.parametrize(("active", "stock", "message"), [(False, 10, "Indisponível"), (True, 0, "Esgotado")])
+def test_ficha_sem_variantes_compraveis(app, client, active, stock, message):
+    with app.app_context():
+        services.save_variant(1, "M", "Preta", stock, active, variant_id=1, expected_revision=0)
+    response = client.get("/produtos/1")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert message in html
+    assert "Adicionar ao carrinho" not in html
+    assert ("M / Preta" in html) == active
+
+
+def test_ficha_mostra_variantes_esgotadas_sem_permitir_selecao(app, client):
+    with app.app_context():
+        services.save_variant(1, "M", "Preta", 0, True, variant_id=1, expected_revision=0)
+        services.save_variant(1, "L", "Branca", 0, True)
+    html = client.get("/produtos/1").get_data(as_text=True)
+    assert '<select id="variante_id" name="variante_id" required disabled>' in html
+    assert "M / Preta · Esgotada" in html
+    assert "L / Branca · Esgotada" in html
+    assert "Adicionar ao carrinho" not in html
+
+
+def test_carrinho_anterior_recupera_variante_padrao(client):
+    with client.session_transaction() as session:
+        session["cart"] = {"1": 2}
+        session["checkout"] = {"token": "anterior"}
+    cart = client.get("/carrinho")
+    assert "49,80 €" in cart.get_data(as_text=True)
+    with client.session_transaction() as session:
+        assert "cart" not in session
+        assert "checkout" not in session
+        assert session["variant_cart"] == {"1": 2}
