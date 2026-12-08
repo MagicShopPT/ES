@@ -232,8 +232,14 @@ def add_to_cart(product_id):
             return render_product(product, filters, error=error, quantity=quantity, selection=selection), 422
         flash(str(error), "error")
         return redirect(url_for("shop.catalog", **filters), code=303)
-    flash("Produto adicionado ao carrinho.", "success")
-    return redirect(url_for("shop.cart"), code=303)
+    added_quantity = int(quantity)
+    message = (
+        "1 unidade adicionada ao carrinho."
+        if added_quantity == 1
+        else f"{added_quantity} unidades adicionadas ao carrinho."
+    )
+    flash(message, "success")
+    return redirect(url_for("shop.product_detail", product_id=product_id, **filters), code=303)
 
 
 @shop.post("/carrinho/<dbid:variant_id>")

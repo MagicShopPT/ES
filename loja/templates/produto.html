@@ -69,6 +69,7 @@
         <p class="status {{ 'sold-out' if variants else 'muted-status' }}">{{ 'Esgotado' if variants else 'Indisponível' }}</p>
       </div>
     {% endif %}
+    <a class="button secondary product-cart-link" href="{{ url_for('shop.cart') }}">Ver carrinho</a>
     {% if inactive_count %}
       <p class="variant-note hint">
         {{ inactive_count }} {{ 'variante inativa indisponível para compra' if inactive_count == 1 else 'variantes inativas indisponíveis para compra' }}.

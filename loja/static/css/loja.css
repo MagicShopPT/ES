@@ -134,6 +134,7 @@ button { cursor: pointer; }
 .description { white-space: pre-wrap; color: var(--muted); font-size: 1.1rem; }
 .availability { color: var(--good); font-weight: 650; margin-bottom: .75rem; }
 .product-order, .product-unavailable { margin-top: 1.15rem; padding: clamp(.9rem, 2.5vw, 1.35rem); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
+.product-cart-link { margin-top: .75rem; }
 .product-order > label, .form-panel label:not(.check-label) { display: block; color: var(--ink); font-size: .92rem; font-weight: 690; margin-bottom: .3rem; }
 .product-unavailable label { display: block; margin-bottom: .35rem; }
 .product-unavailable .status { margin-top: .45rem; }

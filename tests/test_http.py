@@ -429,7 +429,7 @@ def test_ficha_carrinho_e_encomenda_com_variantes(app, client, password):
         assert client.post(path, data={"csrf_token": csrf, "quantidade": "1", "variante_id": selection}).status_code == 422
     for variant_id, quantity in ((medium, "2"), (large, "1")):
         added = client.post(path, data={"csrf_token": csrf, "quantidade": quantity, "variante_id": variant_id})
-        assert added.status_code == 303 and added.location == "/carrinho"
+        assert added.status_code == 303 and added.location == "/produtos/1"
 
     cart = client.get("/carrinho")
     assert cart.get_data(as_text=True).count('class="cart-line"') == 2
@@ -448,6 +448,60 @@ def test_ficha_carrinho_e_encomenda_com_variantes(app, client, password):
     assert order.location == "/encomendas/1"
     history = client.get(order.location).get_data(as_text=True)
     assert "M / Preta" in history and "L / Preta" in history and "99,60 €" in history
+
+
+def test_adicao_regressa_a_ficha_com_filtros_e_atualizacao_sem_repetir_o_post(client):
+    filters = {"q": "Lua", "categoria": "2", "ordem": "preco_desc"}
+    product = "/produtos/4?q=Lua&categoria=2&ordem=preco_desc"
+    redirect_target = "https://example.test/"
+    response = client.post(
+        "/carrinho/adicionar/4",
+        query_string=filters | {"next": redirect_target},
+        data={"csrf_token": hidden(client.get(product)), "quantidade": "2", "next": redirect_target},
+    )
+    assert response.status_code == 303
+    assert response.location == product
+    detail = client.get(response.location)
+    assert detail.status_code == 200
+    html = unescape(detail.get_data(as_text=True))
+    assert 'role="status">2 unidades adicionadas ao carrinho.' in html
+    assert 'href="/carrinho">Ver carrinho</a>' in html
+    assert 'class="cart-link" href="/carrinho">Carrinho <span>2</span>' in html
+    assert 'href="/catalogo?q=Lua&categoria=2&ordem=preco_desc">Catálogo</a>' in html
+
+    refreshed = client.get(response.location).get_data(as_text=True)
+    assert 'role="status">2 unidades adicionadas ao carrinho.' not in refreshed
+    assert 'class="cart-link" href="/carrinho">Carrinho <span>2</span>' in refreshed
+    assert "39,00 €" in client.get("/carrinho").get_data(as_text=True)
+
+
+def test_adicao_sucessiva_de_variantes_na_mesma_ficha(app, client):
+    with app.app_context():
+        medium = services.save_variant(1, "M", "Preta", 5, True)
+        large = services.save_variant(1, "L", "Branca", 3, True)
+
+    product = "/produtos/1"
+    detail = client.get(product)
+    for variant_id, quantity, message, count in (
+        (medium, 2, "2 unidades adicionadas ao carrinho.", 2),
+        (large, 1, "1 unidade adicionada ao carrinho.", 3),
+    ):
+        detail = client.post(
+            "/carrinho/adicionar/1",
+            data={"csrf_token": hidden(detail), "quantidade": quantity, "variante_id": variant_id},
+            follow_redirects=True,
+        )
+        assert detail.status_code == 200
+        assert [response.status_code for response in detail.history] == [303]
+        assert detail.request.method == "GET" and detail.request.path == product
+        html = detail.get_data(as_text=True)
+        assert f'role="status">{message}' in html
+        assert f'class="cart-link" href="/carrinho">Carrinho <span>{count}</span>' in html
+
+    cart = client.get("/carrinho").get_data(as_text=True)
+    assert cart.count('class="cart-line"') == 2
+    assert "M / Preta" in cart and "L / Branca" in cart
+    assert "74,70 €" in cart
 
 
 @pytest.mark.parametrize(("active", "stock", "message"), [(False, 10, "Indisponível"), (True, 0, "Esgotado")])
