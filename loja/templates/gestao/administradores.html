@@ -1,21 +1,25 @@
 {% extends "base.html" %}
+{% from "componentes.html" import table_head, table_cell %}
 {% block title %}Gestão de administradores{% endblock %}
 {% block content %}
-<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
 <header class="page-heading section-heading">
   <h1>Gestão de administradores</h1>
   <a class="button" href="{{ url_for('admin.administrator_form') }}">Novo administrador</a>
 </header>
 {% if administrators %}
 <div class="table-scroll">
-  <table class="data-table">
-    <thead><tr><th scope="col">E-mail</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
-    <tbody>
+  <table class="data-table responsive-table" role="table" aria-label="Administradores">
+    {{ table_head(['E-mail', 'Estado', 'Ações']) }}
+    <tbody role="rowgroup">
       {% for administrator in administrators %}
-      <tr>
-        <th scope="row">{{ administrator.email }}</th>
-        <td><span class="status {{ 'active-status' if administrator.ativo else 'muted-status' }}">{{ 'Ativo' if administrator.ativo else 'Inativo' }}</span></td>
-        <td><a href="{{ url_for('admin.administrator_form', user_id=administrator.id) }}" aria-label="Editar {{ administrator.email }}">Editar</a></td>
+      <tr role="row">
+        {% call table_cell(row_heading=true) %}{{ administrator.email }}{% endcall %}
+        {% call table_cell('Estado') %}
+          <span class="status {{ 'active-status' if administrator.ativo else 'muted-status' }}">{{ 'Ativo' if administrator.ativo else 'Inativo' }}</span>
+        {% endcall %}
+        {% call table_cell('Ações') %}
+          <a class="table-link" href="{{ url_for('admin.administrator_form', user_id=administrator.id) }}" aria-label="Editar a conta de {{ administrator.email }}">Editar conta</a>
+        {% endcall %}
       </tr>
       {% endfor %}
     </tbody>

@@ -15,7 +15,7 @@ def protect_management():
 
 @admin.get("/")
 def dashboard():
-    return render_template("gestao/painel.html")
+    return render_template("gestao/painel.html", stats=services.dashboard_stats())
 
 
 @admin.get("/categorias")
@@ -77,9 +77,10 @@ def product_form(product_id=None):
     if request.method == "POST":
         values = request.form.to_dict()
         try:
+            initial_stock = values.get("stock", "") if existing is None else None
             services.save_product(
                 values.get("nome", ""), values.get("descricao", ""), values.get("categoria_id", ""),
-                values.get("preco", ""), values.get("stock", ""), confirmed_active(existing),
+                values.get("preco", ""), initial_stock, confirmed_active(existing),
                 upload=request.files.get("imagem"), product_id=product_id,
                 expected_revision=request.form.get("revisao", type=int),
             )
@@ -93,6 +94,49 @@ def product_form(product_id=None):
             return redirect(url_for("admin.product_list"), code=303)
     return render_template("gestao/produto_form.html", existing=existing, categories=categories,
                            values=values, error=error), (422 if error else 200)
+
+
+@admin.get("/produtos/<dbid:product_id>/variantes")
+def variant_list(product_id):
+    product = services.product(product_id)
+    if product is None:
+        abort(404)
+    return render_template("gestao/variantes.html", product=product, variants=services.product_variants(product_id))
+
+
+@admin.route("/produtos/<dbid:product_id>/variantes/nova", methods=["GET", "POST"])
+@admin.route("/produtos/<dbid:product_id>/variantes/<dbid:variant_id>", methods=["GET", "POST"])
+def variant_form(product_id, variant_id=None):
+    product = services.product(product_id)
+    if product is None:
+        abort(404)
+    existing = None
+    if variant_id is not None:
+        existing = services.product_variant(product_id, variant_id)
+        if existing is None:
+            abort(404)
+
+    values = dict(existing) if existing else {"ativo": True, "stock": 0}
+    error = None
+    if request.method == "POST":
+        values = request.form.to_dict()
+        try:
+            services.save_variant(
+                product_id, values.get("tamanho"), values.get("cor"), values.get("stock", ""),
+                confirmed_active(existing), variant_id, request.form.get("revisao", type=int),
+            )
+        except ValidationError as exc:
+            if exc.field == "revisao":
+                flash(str(exc), "error")
+                return redirect(url_for("admin.variant_form", product_id=product_id, variant_id=variant_id), code=303)
+            error = exc
+        else:
+            flash("Variante guardada.", "success")
+            return redirect(url_for("admin.variant_list", product_id=product_id), code=303)
+    return render_template(
+        "gestao/variante_form.html", product=product, existing=existing, values=values,
+        error=error, attribute_limit=services.VARIANT_ATTRIBUTE_LIMIT,
+    ), (422 if error else 200)
 
 
 @admin.get("/encomendas")

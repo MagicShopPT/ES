@@ -7,6 +7,9 @@
 </nav>
 <section class="form-page">
   <header class="page-heading"><h1>{{ 'Editar produto' if existing else 'Novo produto' }}</h1></header>
+  {% if existing %}
+    <p class="section-heading"><a class="button secondary" href="{{ url_for('admin.variant_list', product_id=existing.id) }}">Gerir variantes e stock</a></p>
+  {% endif %}
   {% if categories %}
   <form class="form-panel" method="post" enctype="multipart/form-data">
     {{ csrf() }}
@@ -32,11 +35,11 @@
         <input id="preco" name="preco" inputmode="decimal" value="{{ values.preco|default('') }}" placeholder="24,90" maxlength="9" required{{ invalid(error, 'preco') }}>
         {{ field_error(error, 'preco') }}
       </div>
-      <div>
-        <label for="stock">Stock</label>
+      {% if not existing %}<div>
+        <label for="stock">Stock inicial</label>
         <input id="stock" name="stock" type="number" min="0" max="1000000000" step="1" value="{{ values.stock|default(0) }}" required{{ invalid(error, 'stock') }}>
         {{ field_error(error, 'stock') }}
-      </div>
+      </div>{% endif %}
     </div>
     {% if existing and existing.imagem %}{{ product_image(existing, 'form-photo') }}{% endif %}
     <label for="imagem">{{ 'Substituir imagem' if existing and existing.imagem else 'Imagem' }}</label>

@@ -1,21 +1,26 @@
 {% extends "base.html" %}
+{% from "componentes.html" import table_head, table_cell %}
 {% block title %}Gestão de categorias{% endblock %}
 {% block content %}
-<nav class="breadcrumbs" aria-label="Percurso"><a href="{{ url_for('admin.dashboard') }}">Gestão</a></nav>
 <header class="page-heading section-heading">
   <h1>Gestão de categorias</h1>
   <a class="button" href="{{ url_for('admin.category_form') }}">Nova categoria</a>
 </header>
 {% if categories %}
 <div class="table-scroll">
-  <table class="data-table">
-    <thead><tr><th scope="col">Nome</th><th scope="col">Descrição</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
-    <tbody>
+  <table class="data-table responsive-table" role="table" aria-label="Categorias">
+    {{ table_head(['Nome', 'Descrição', 'Estado', 'Ações']) }}
+    <tbody role="rowgroup">
       {% for category in categories %}
-      <tr>
-        <th scope="row">{{ category.nome }}</th><td>{{ category.descricao }}</td>
-        <td><span class="status {{ 'active-status' if category.ativo else 'muted-status' }}">{{ 'Ativa' if category.ativo else 'Inativa' }}</span></td>
-        <td><a href="{{ url_for('admin.category_form', category_id=category.id) }}" aria-label="Editar {{ category.nome }}">Editar</a></td>
+      <tr role="row">
+        {% call table_cell(row_heading=true) %}{{ category.nome }}{% endcall %}
+        {% call table_cell('Descrição') %}{{ category.descricao or 'Sem descrição' }}{% endcall %}
+        {% call table_cell('Estado') %}
+          <span class="status {{ 'active-status' if category.ativo else 'muted-status' }}">{{ 'Ativa' if category.ativo else 'Inativa' }}</span>
+        {% endcall %}
+        {% call table_cell('Ações') %}
+          <a class="table-link" href="{{ url_for('admin.category_form', category_id=category.id) }}" aria-label="Editar {{ category.nome }}">Editar categoria</a>
+        {% endcall %}
       </tr>
       {% endfor %}
     </tbody>

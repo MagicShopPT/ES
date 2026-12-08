@@ -1,11 +1,23 @@
+import json
 import re
+from hashlib import sha256
+from unicodedata import normalize
 
 from . import accounts, images, repository as repo
 from .database import transaction
-from .validation import ValidationError, description_text, price_cents, required_text, whole_number
+from .validation import MAX_DATABASE_ID, ValidationError, description_text, price_cents, required_text, whole_number
 
 MAX_CART_LINES = 30
 MAX_QUANTITY = 1_000_000
+VARIANT_ATTRIBUTE_LIMIT = 40
+CATALOG_SEARCH_LIMIT = 120
+DEFAULT_CATALOG_SORT = "nome"
+CATALOG_SORT_OPTIONS = {
+    "nome": "Nome A–Z",
+    "preco_asc": "Preço crescente",
+    "preco_desc": "Preço decrescente",
+    "recentes": "Mais recentes",
+}
 ORDER_LABELS = {
     "pendente": "Pendente",
     "em_preparacao": "Em preparação",
@@ -20,12 +32,25 @@ TRANSITIONS = {
 }
 
 
-def catalog(category_id=None):
-    return repo.public_products(category_id)
+def validate_catalog_query(search, sort):
+    search = search.strip()
+    if len(search) > CATALOG_SEARCH_LIMIT or "\x00" in search:
+        raise ValidationError(f"Indique um nome de produto com até {CATALOG_SEARCH_LIMIT} caracteres.", "q")
+    if sort and sort not in CATALOG_SORT_OPTIONS:
+        raise ValidationError("Selecione uma opção de ordenação do catálogo.", "ordem")
+    return search, sort
+
+
+def catalog(category_id=None, *, search="", sort=None):
+    return repo.public_products(category_id, search=search, sort=sort)
 
 
 def catalog_categories():
     return repo.categories(only_active=True)
+
+
+def dashboard_stats():
+    return repo.dashboard_stats()
 
 
 def featured_products():
@@ -62,6 +87,45 @@ def product(product_id):
     return repo.product(product_id)
 
 
+def product_variants(product_id, only_active=False):
+    return repo.product_variants(product_id, only_active=only_active)
+
+
+def product_variant(product_id, variant_id):
+    variant = repo.variant(variant_id)
+    return variant if variant and variant["produto_id"] == product_id else None
+
+
+def variant_attribute(value, field):
+    value = normalize("NFC", " ".join((value or "").split()))
+    if len(value) > VARIANT_ATTRIBUTE_LIMIT or "\x00" in value:
+        raise ValidationError(f"Indique {field} com até {VARIANT_ATTRIBUTE_LIMIT} caracteres.", field)
+    return value
+
+
+def save_variant(product_id, size, color, stock, active, variant_id=None, expected_revision=None):
+    size = variant_attribute(size, "tamanho")
+    color = variant_attribute(color, "cor")
+    stock = whole_number(stock, "stock")
+    with transaction():
+        if repo.product(product_id) is None:
+            raise ValidationError("O produto não existe.")
+        if variant_id is not None:
+            existing = product_variant(product_id, variant_id)
+            if not existing:
+                raise ValidationError("A variante não existe neste produto.")
+            if existing["revisao"] != expected_revision:
+                raise ValidationError("A variante foi atualizada entretanto. Reveja os dados.", "revisao")
+        if repo.variant_options_exist(product_id, size, color, variant_id):
+            raise ValidationError("Já existe uma variante com este tamanho e esta cor.")
+        if variant_id is None:
+            variant_id = repo.insert_variant(product_id, size, color, stock, active)
+        else:
+            repo.update_variant(variant_id, size, color, stock, active)
+        repo.touch_product(product_id)
+        return variant_id
+
+
 def save_category(name, description, active, category_id=None):
     name = required_text(name, "um nome", "nome", 80)
     description = description_text(description)
@@ -83,7 +147,8 @@ def save_product(name, description, category_id, price, stock, active, upload=No
     description = description_text(description)
     category_id = whole_number(category_id, "categoria_id", 1)
     cents = price_cents(price)
-    stock = whole_number(stock, "stock")
+    if product_id is None:
+        stock = whole_number(stock, "stock")
     new_image = previous_image = None
     try:
         with transaction():
@@ -103,11 +168,12 @@ def save_product(name, description, category_id, price, stock, active, upload=No
             previous_image = existing["imagem"] if existing else None
             if upload and upload.filename:
                 new_image = images.save_upload(upload)
-            values = (category_id, name, description, cents, stock, new_image or previous_image, active)
             if existing is None:
-                product_id = repo.insert_product(*values)
+                product_id = repo.insert_product(category_id, name, description, cents, stock, new_image, active)
             else:
-                repo.update_product(product_id, *values)
+                repo.update_product(
+                    product_id, category_id, name, description, cents, new_image or previous_image, active,
+                )
     except BaseException:
         images.discard_upload(new_image)
         raise
@@ -116,47 +182,70 @@ def save_product(name, description, category_id, price, stock, active, upload=No
     return product_id
 
 
-def stock_problem(product, quantity):
-    if not product:
-        return "O produto já não existe."
-    if not publicly_available(product):
-        return f"«{product['nome']}» já não está disponível."
-    if quantity > product["stock"]:
-        return f"Stock insuficiente para «{product['nome']}» ({product['stock']} disponíveis)."
+def stock_problem(variant, quantity):
+    if not variant:
+        return "A variante já não existe."
+    if not (variant["ativo"] and variant["produto_ativo"] and variant["categoria_ativa"]):
+        return f"A variante de «{variant['nome']}» já não está disponível."
+    if quantity > variant["stock"]:
+        return f"Stock insuficiente para «{variant['nome']}» ({variant['stock']} disponíveis)."
     return None
 
 
-def change_cart(cart, product_id, quantity, *, add=False):
+def upgrade_cart(cart):
+    # Na migração, a variante padrão recebeu o identificador do produto original.
+    return {key: quantity for key, quantity in cart.items() if product_variant(int(key), int(key))}
+
+
+def add_product_to_cart(cart, product_id, selection, quantity):
+    if not selection:
+        available = repo.product_variants(product_id, only_active=True)
+        if len(available) != 1:
+            raise ValidationError("Selecione uma variante disponível.", "variante_id")
+        selection = available[0]["id"]
+    variant_id = whole_number(selection, "variante_id", 1, MAX_DATABASE_ID)
+    return change_cart(cart, variant_id, quantity, add=True, product_id=product_id)
+
+
+def change_cart(cart, variant_id, quantity, *, add=False, product_id=None):
     quantity = whole_number(quantity, "quantidade", 1, MAX_QUANTITY)
-    product_key = str(product_id)
-    if len(cart) >= MAX_CART_LINES and product_key not in cart:
-        raise ValidationError(f"O carrinho pode conter até {MAX_CART_LINES} produtos diferentes.")
+    variant_key = str(variant_id)
+    if len(cart) >= MAX_CART_LINES and variant_key not in cart:
+        raise ValidationError(f"O carrinho pode conter até {MAX_CART_LINES} variantes diferentes.")
     if add:
-        quantity = whole_number(quantity + cart.get(product_key, 0), "quantidade", 1, MAX_QUANTITY)
-    problem = stock_problem(repo.product(product_id), quantity)
+        quantity = whole_number(quantity + cart.get(variant_key, 0), "quantidade", 1, MAX_QUANTITY)
+    variant = repo.variant(variant_id)
+    if product_id is not None and (not variant or variant["produto_id"] != product_id):
+        raise ValidationError("Selecione uma variante deste produto.", "variante_id")
+    problem = stock_problem(variant, quantity)
     if problem:
         raise ValidationError(problem, "quantidade")
-    return {**cart, product_key: quantity}
+    return {**cart, variant_key: quantity}
 
 
 def cart_summary(cart):
     lines = []
     for key, value in sorted(cart.items(), key=lambda item: int(item[0])):
-        product_id = int(key)
+        variant_id = int(key)
         quantity = whole_number(value, "quantidade", 1, MAX_QUANTITY)
-        product = repo.product(product_id)
+        variant = repo.variant(variant_id)
         lines.append({
-            "id": product_id,
-            "product": product,
+            "id": variant_id,
+            "variant": variant,
             "quantity": quantity,
-            "problem": stock_problem(product, quantity),
-            "subtotal": product["preco_centimos"] * quantity if product else 0,
+            "problem": stock_problem(variant, quantity),
+            "subtotal": variant["preco_centimos"] * quantity if variant else 0,
         })
     return lines, sum(line["subtotal"] for line in lines)
 
 
 def cart_quote(lines):
-    return [[line["id"], line["quantity"], line["product"]["preco_centimos"]] for line in lines]
+    reviewed = [
+        [line["id"], line["quantity"], line["variant"]["preco_centimos"],
+         line["variant"]["tamanho"], line["variant"]["cor"]]
+        for line in lines
+    ]
+    return sha256(json.dumps(reviewed, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def confirm_order(buyer_id, cart, token, quote):
@@ -179,16 +268,15 @@ def confirm_order(buyer_id, cart, token, quote):
             if line["problem"]:
                 raise ValidationError(line["problem"])
         if quote != cart_quote(lines):
-            raise ValidationError("O preço ou as quantidades mudaram. Reveja a sua encomenda.")
+            raise ValidationError("Os dados dos artigos mudaram. Reveja a sua encomenda.")
 
         order_id = repo.insert_order(buyer_id, total, token)
         for line in lines:
-            product = line["product"]
-            if not repo.take_stock(product["id"], line["quantity"]):
+            variant = line["variant"]
+            if not repo.take_stock(variant["id"], line["quantity"]):
                 raise ValidationError("O stock mudou. Reveja a sua encomenda.")
-            repo.insert_order_line(
-                order_id, product["id"], product["nome"], line["quantity"], product["preco_centimos"]
-            )
+            repo.touch_product(variant["produto_id"])
+            repo.insert_order_line(order_id, variant, line["quantity"])
         return order_id
 
 
@@ -212,5 +300,6 @@ def change_order_status(order_id, new_status):
             raise ValidationError("Esta mudança de estado já não é permitida.")
         if new_status == "cancelada":
             for line in repo.order_lines(order_id):
-                repo.restore_stock(line["produto_id"], line["quantidade"])
+                repo.restore_stock(line["variante_id"], line["quantidade"])
+                repo.touch_product(line["produto_id"])
         repo.update_order_status(order_id, new_status)

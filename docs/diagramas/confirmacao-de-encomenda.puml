@@ -10,7 +10,7 @@ database "SQLite via database.py" as DB
 
 Comprador -> Auth : POST /finalizar\nCSRF e token de confirmação
 Auth -> Rota : valida formulário e perfil de comprador
-Rota -> Servico : comprador, carrinho, token e preços revistos
+Rota -> Servico : comprador, variantes, token e dados revistos
 Servico -> DB : BEGIN IMMEDIATE
 Servico -> Repo : consultar comprador ativo e encomenda pelo token
 Repo -> DB : SELECT utilizadores, encomendas
@@ -18,16 +18,17 @@ alt A confirmação já foi processada
   Servico -> DB : COMMIT
   Servico --> Rota : devolver identificador existente
 else Nova confirmação
-  Servico -> Repo : consultar os produtos e categorias do carrinho
-  Repo -> DB : SELECT produtos JOIN categorias
-  Servico -> Servico : validar disponibilidade, quantidades,\nstock e preços revistos
+  Servico -> Repo : consultar as variantes e os produtos do carrinho
+  Repo -> DB : SELECT variantes_produto JOIN produtos JOIN categorias
+  Servico -> Servico : validar disponibilidade, quantidades,\nstock, preços, tamanhos e cores revistos
   alt Carrinho revisto e válido
     Servico -> Repo : criar encomenda pendente com total em cêntimos
     Repo -> DB : INSERT encomendas
-    loop Cada artigo
+    loop Cada variante
       Servico -> Repo : descontar stock se houver unidades e guardar linha
-      Repo -> DB : UPDATE produtos com stock >= quantidade
-      Repo -> DB : INSERT linhas_encomenda com preço histórico
+      Repo -> DB : UPDATE variantes_produto WHERE ativo = 1\ne stock >= quantidade
+      Repo -> DB : UPDATE revisão do produto
+      Repo -> DB : INSERT linhas_encomenda com nome,\ntamanho, cor e preço históricos
     end
     alt Todas as escritas são bem-sucedidas
       Servico -> DB : COMMIT

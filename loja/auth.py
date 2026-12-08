@@ -4,6 +4,8 @@ from flask import abort, g, redirect, request, session, url_for
 
 from . import accounts
 
+CART_SESSION_KEY = "variant_cart"
+
 
 def load_user():
     user_id = session.get("user_id")
@@ -15,9 +17,9 @@ def load_user():
 
 
 def login_user(user):
-    cart = session.get("cart", {})
+    cart = session.get(CART_SESSION_KEY, {})
     session.clear()
-    session["cart"] = cart
+    session[CART_SESSION_KEY] = cart
     session["user_id"] = user["id"]
     session["session_version"] = user["versao_sessao"]
 

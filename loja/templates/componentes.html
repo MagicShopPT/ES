@@ -8,37 +8,48 @@
   {% endif %}
 {% endmacro %}
 
-{% macro invalid(error, name) -%}
-  {%- if error and error.field == name %} aria-invalid="true" aria-describedby="{{ name }}-erro"{% endif -%}
+{% macro invalid(error, name, description='') -%}
+  {%- if error and error.field == name %} aria-invalid="true"
+    {%- set description = (description ~ ' ' ~ name ~ '-erro')|trim -%}
+  {%- endif -%}
+  {%- if description %} aria-describedby="{{ description }}"{% endif -%}
 {%- endmacro %}
 
 {% macro form_error(error) %}
   {% if error and not error.field %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 {% endmacro %}
 
-{% macro product_image(product, extra='') %}
+{% macro product_image(product, extra='', decorative=false) %}
   {% if product.imagem and product.imagem.startswith('demo-') %}
-    <div class="product-image demo-image {{ product.imagem }} {{ extra }}" role="img" aria-label="Imagem de demonstração de {{ product.nome }}"></div>
+    <div class="product-image demo-image {{ product.imagem }} {{ extra }}"{% if decorative %} aria-hidden="true"{% else %} role="img" aria-label="Imagem de demonstração de {{ product.nome }}"{% endif %}></div>
   {% elif product.imagem %}
-    <img class="product-image {{ extra }}" src="{{ url_for('shop.uploaded_image', name=product.imagem) }}" alt="{{ product.nome }}" loading="lazy">
+    <img class="product-image {{ extra }}" src="{{ url_for('shop.uploaded_image', name=product.imagem) }}" alt="{{ '' if decorative else product.nome }}" loading="lazy">
   {% else %}
     <div class="product-image image-placeholder {{ extra }}"><span aria-hidden="true">✦</span>Imagem indisponível</div>
   {% endif %}
 {% endmacro %}
 
-{% macro product_cards(products) %}
+{% macro variant_label(variant, fallback='') -%}
+  {%- if variant.tamanho and variant.cor -%}
+    {{ variant.tamanho }} / {{ variant.cor }}
+  {%- else -%}
+    {{ variant.tamanho or variant.cor or fallback }}
+  {%- endif -%}
+{% endmacro %}
+
+{% macro product_cards(products, filters={}) %}
   <div class="product-grid">
     {% for product in products %}
       <article class="product-card">
-        <a class="product-link" href="{{ url_for('shop.product_detail', product_id=product.id) }}">
-          {{ product_image(product) }}
+        <a class="product-link" href="{{ url_for('shop.product_detail', product_id=product.id, **filters) }}">
+          <div class="product-media">
+            {{ product_image(product, decorative=true) }}
+            {% if not product.stock %}<span class="status sold-out">Esgotado</span>{% endif %}
+          </div>
           <div class="card-copy">
-            <p class="eyebrow">{{ product.categoria_nome }}</p>
+            <p class="card-category">{{ product.categoria_nome }}</p>
             <h3>{{ product.nome }}</h3>
-            <div class="product-meta">
-              <strong>{{ product.preco_centimos | euros }}</strong>
-              {% if not product.stock %}<span class="status muted-status">Esgotado</span>{% endif %}
-            </div>
+            <p class="product-meta"><strong>{{ product.preco_centimos | euros }}</strong></p>
           </div>
         </a>
       </article>
@@ -46,23 +57,50 @@
   </div>
 {% endmacro %}
 
+{% macro table_head(columns) %}
+  <thead role="rowgroup">
+    <tr role="row">
+      {% for column in columns %}<th scope="col" role="columnheader">{{ column }}</th>{% endfor %}
+    </tr>
+  </thead>
+{% endmacro %}
+
+{% macro table_cell(label='', row_heading=false) %}
+  {% set tag = 'th' if row_heading else 'td' %}
+  <{{ tag }}{% if row_heading %} scope="row" role="rowheader"{% else %} role="cell"{% endif %}>
+    {% if not row_heading %}<span class="cell-label" aria-hidden="true">{{ label }}</span>{% endif %}
+    <div class="cell-value">{{ caller() }}</div>
+  </{{ tag }}>
+{% endmacro %}
+
 {% macro line_table(lines) %}
   <div class="table-scroll">
-    <table class="data-table">
-      <thead><tr><th scope="col">Produto</th><th scope="col">Quantidade</th><th scope="col">Preço unitário</th><th scope="col">Subtotal</th></tr></thead>
-      <tbody>
+    <table class="data-table responsive-table" role="table" aria-label="Artigos da encomenda">
+      {{ table_head(['Produto', 'Quantidade', 'Preço unitário', 'Subtotal']) }}
+      <tbody role="rowgroup">
       {% for line in lines %}
-        {% if line.product is defined %}
-        <tr>
-          <th scope="row">{{ line.product.nome }}</th><td>{{ line.quantity }}</td>
-          <td>{{ line.product.preco_centimos | euros }}</td><td>{{ line.subtotal | euros }}</td>
-        </tr>
+        <tr role="row">
+        {% if line.variant is defined %}
+          {% set name = line.variant.nome %}
+          {% set options = line.variant %}
+          {% set quantity = line.quantity %}
+          {% set unit_price = line.variant.preco_centimos %}
+          {% set subtotal = line.subtotal %}
         {% else %}
-        <tr>
-          <th scope="row">{{ line.nome_produto }}</th><td>{{ line.quantidade }}</td>
-          <td>{{ line.preco_unitario_centimos | euros }}</td><td>{{ line.subtotal_centimos | euros }}</td>
-        </tr>
+          {% set name = line.nome_produto %}
+          {% set options = line %}
+          {% set quantity = line.quantidade %}
+          {% set unit_price = line.preco_unitario_centimos %}
+          {% set subtotal = line.subtotal_centimos %}
         {% endif %}
+          {% call table_cell(row_heading=true) %}
+            {{ name }}
+            {% if options.tamanho or options.cor %}<span class="line-variant">{{ variant_label(options) }}</span>{% endif %}
+          {% endcall %}
+          {% call table_cell('Quantidade') %}{{ quantity }}{% endcall %}
+          {% call table_cell('Preço unitário') %}{{ unit_price | euros }}{% endcall %}
+          {% call table_cell('Subtotal') %}<strong class="amount">{{ subtotal | euros }}</strong>{% endcall %}
+        </tr>
       {% endfor %}
       </tbody>
     </table>

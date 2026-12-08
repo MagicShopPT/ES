@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "componentes.html" import csrf, product_image %}
+{% from "componentes.html" import csrf, product_image, variant_label %}
 {% block title %}Carrinho{% endblock %}
 {% block content %}
 <header class="page-heading">
@@ -10,40 +10,43 @@
   <ul class="cart-lines" aria-label="Artigos no carrinho">
   {% for line in lines %}
     <li class="cart-line">
-      {% if line.product %}{{ product_image(line.product, 'cart-photo') }}{% endif %}
+      <div class="cart-media">{% if line.variant %}{{ product_image(line.variant, 'cart-photo', decorative=true) }}{% endif %}</div>
       <div class="cart-line-copy">
-        <h2>{{ line.product.nome if line.product else 'Produto indisponível' }}</h2>
-        {% if line.product %}<p class="hint">{{ line.product.preco_centimos | euros }} por unidade</p>{% endif %}
-        {% if line.problem %}<p class="field-error">{{ line.problem }}</p>{% endif %}
-        <div class="cart-controls">
-          {% if line.product and line.product.ativo and line.product.categoria_ativa and line.product.stock %}
-          <form class="inline-form" method="post" action="{{ url_for('shop.update_cart', product_id=line.id) }}">
+        <h2>{{ line.variant.nome if line.variant else 'Variante indisponível' }}</h2>
+        {% if line.variant %}
+          {% if line.variant.tamanho or line.variant.cor %}<p class="line-variant">{{ variant_label(line.variant) }}</p>{% endif %}
+          <p class="unit-price"><span class="hint">Preço unitário</span> <strong>{{ line.variant.preco_centimos | euros }}</strong></p>
+        {% endif %}
+      </div>
+      <div class="line-price"><span class="hint">Subtotal</span><strong>{{ line.subtotal | euros }}</strong></div>
+      {% if line.problem %}<p class="cart-warning" id="problema-{{ line.id }}" role="alert">{{ line.problem }}</p>{% endif %}
+      <div class="cart-controls">
+          {% if line.variant and line.variant.ativo and line.variant.produto_ativo and line.variant.categoria_ativa and line.variant.stock %}
+          <form class="inline-form" method="post" action="{{ url_for('shop.update_cart', variant_id=line.id) }}">
             {{ csrf() }}
-            <label class="visually-hidden" for="quantity-{{ line.id }}">Quantidade de {{ line.product.nome }}</label>
+            <label for="quantity-{{ line.id }}">Quantidade<span class="visually-hidden"> de {{ line.variant.nome }} {{ variant_label(line.variant) }}</span></label>
             <input class="quantity" id="quantity-{{ line.id }}" type="number" name="quantidade" value="{{ line.quantity }}"
-                   min="1" max="{{ [line.product.stock, 1000000]|min }}" step="1" required>
-            <button class="button secondary small" name="acao" value="atualizar">Atualizar</button>
+                   min="1" max="{{ [line.variant.stock, 1000000]|min }}" step="1" inputmode="numeric" required{% if line.problem %} aria-invalid="true" aria-describedby="problema-{{ line.id }}"{% endif %}>
+            <button class="button secondary small" name="acao" value="atualizar" type="submit">Atualizar<span class="visually-hidden"> {{ line.variant.nome }} {{ variant_label(line.variant) }}</span></button>
           </form>
           {% else %}
             <span class="hint">Quantidade {{ line.quantity }}</span>
           {% endif %}
-          <form method="post" action="{{ url_for('shop.update_cart', product_id=line.id) }}">
+          <form method="post" action="{{ url_for('shop.update_cart', variant_id=line.id) }}">
             {{ csrf() }}
-            <button class="text-button remove" name="acao" value="remover">Remover</button>
+            <button class="text-button remove" name="acao" value="remover" type="submit">Remover<span class="visually-hidden">{% if line.variant %} {{ line.variant.nome }} {{ variant_label(line.variant) }}{% else %} variante indisponível{% endif %}</span></button>
           </form>
-        </div>
       </div>
-      <div class="line-price"><span class="hint">Subtotal</span><strong>{{ line.subtotal | euros }}</strong></div>
     </li>
   {% endfor %}
   </ul>
-  <aside class="summary">
-    <h2>Resumo</h2>
+  <aside class="summary" aria-labelledby="cart-summary">
+    <h2 id="cart-summary">Resumo do carrinho</h2>
     <p class="total-row"><span>Total</span><strong>{{ total | euros }}</strong></p>
     {% if ready and (not g.user or g.user.perfil == 'comprador') %}
       <a class="button" href="{{ url_for('shop.checkout') }}">Finalizar encomenda</a>
     {% elif not ready %}
-      <p class="hint">Atualize ou remova os artigos assinalados.</p>
+      <p class="hint">Atualize a quantidade ou remova os artigos assinalados para finalizar a encomenda.</p>
     {% else %}
       <p class="hint">Para confirmar a encomenda, entre com uma conta de comprador.</p>
     {% endif %}

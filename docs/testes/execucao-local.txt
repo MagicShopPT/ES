@@ -1,0 +1,40 @@
+Premodern Portugal | ETAPA 6 | 2026-12-08
+Windows 11 x86-64 | Python 3.13.17 | pytest 9.2.0 | SQLite 3.50.4
+
+Referência em 626ab14
+> python -m pytest -q
+70 passed in 23.93s
+
+Suite completa após as adições
+> python -m pytest -q
+78 passed in 24.97s
+
+Alternativa Windows, pasta fixa existente
+> python -m pytest -q --basetemp=".test_temp\pytest" -p no:cacheprovider
+WinError 5 ao recriar a pasta temporária.
+16 passed, 62 errors in 7.37s
+
+Alternativa Windows, pasta temporária nova
+> python -m pytest -q --basetemp=".test_temp\pytest-etapa6-e1db7fcd02b04eff99f645e53b0894ff" -p no:cacheprovider
+78 passed in 25.31s
+
+Validação isolada da migração
+> python -m pytest -q tests/test_migracao.py
+5 passed in 0.31s
+
+Dependências locais
+> python -m pip check
+No broken requirements found.
+
+Dependências previstas para Ubuntu e CPython 3.13
+pip download confirmou a disponibilidade das 16 versões de requirements.txt
+como wheels compatíveis com Linux x86-64 ou independentes de plataforma.
+
+Validação estática do workflow
+> actionlint .github/workflows/tests.yml
+actionlint 1.7.12, código de saída 0.
+Execução remota no GitHub pendente de publicação.
+
+Verificação sem JavaScript
+Edge com base temporária e dados fictícios.
+Pesquisa, variantes, limite de stock, confirmação, histórico e cancelamento validados.

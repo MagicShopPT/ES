@@ -9,8 +9,8 @@
 </header>
 <div class="checkout-layout">
   {{ line_table(lines) }}
-  <aside class="summary">
-    <h2>Resumo</h2>
+  <aside class="summary" aria-labelledby="order-summary">
+    <h2 id="order-summary">Resumo da encomenda</h2>
     <p class="total-row"><span>Total</span><strong>{{ total | euros }}</strong></p>
     <p class="hint">Após a confirmação, a encomenda fica pendente.</p>
     <form method="post">
@@ -18,6 +18,7 @@
       <input type="hidden" name="confirmacao" value="{{ confirmation }}">
       <button class="button" type="submit">Confirmar encomenda sem pagamento online</button>
     </form>
+    <a class="button secondary" href="{{ url_for('shop.cart') }}">Voltar ao carrinho</a>
   </aside>
 </div>
 {% endblock %}

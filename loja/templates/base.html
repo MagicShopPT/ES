@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Loja{% endblock %} | Premodern Portugal</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/loja.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
@@ -36,7 +37,18 @@
       </div>
     </div>
   </header>
-  <main id="conteudo" class="wrap main-content">
+  <main id="conteudo" class="wrap main-content" tabindex="-1">
+    {% if request.blueprint == 'admin' and g.user and g.user.perfil in staff_roles and request.endpoint != 'admin.dashboard' %}
+      <nav class="management-nav" aria-label="Secções de gestão">
+        <a href="{{ url_for('admin.dashboard') }}">Painel</a>
+        <a href="{{ url_for('admin.category_list') }}"{% if request.endpoint in ('admin.category_list', 'admin.category_form') %} aria-current="location"{% endif %}>Categorias</a>
+        <a href="{{ url_for('admin.product_list') }}"{% if request.endpoint in ('admin.product_list', 'admin.product_form', 'admin.variant_list', 'admin.variant_form') %} aria-current="location"{% endif %}>Produtos</a>
+        <a href="{{ url_for('admin.order_list') }}"{% if request.endpoint in ('admin.order_list', 'admin.order_detail') %} aria-current="location"{% endif %}>Encomendas</a>
+        {% if g.user.perfil == 'root' %}
+          <a href="{{ url_for('admin.administrator_list') }}"{% if request.endpoint in ('admin.administrator_list', 'admin.administrator_form') %} aria-current="location"{% endif %}>Administradores</a>
+        {% endif %}
+      </nav>
+    {% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
         <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>

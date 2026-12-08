@@ -1,3 +1,4 @@
+import re
 from uuid import uuid4
 
 from flask import (
@@ -8,11 +9,11 @@ from flask_wtf.csrf import CSRFError
 from werkzeug.routing import IntegerConverter
 
 from . import accounts, auth, images, services
-from .validation import ValidationError
+from .auth import CART_SESSION_KEY
+from .validation import MAX_DATABASE_ID, ValidationError
 
 shop = Blueprint("shop", __name__)
 shop.before_app_request(auth.load_user)
-MAX_DATABASE_ID = 2**63 - 1
 
 
 class DatabaseIdConverter(IntegerConverter):
@@ -36,7 +37,7 @@ def date_utc(timestamp):
 @shop.app_context_processor
 def template_values():
     return {
-        "cart_count": sum(session.get("cart", {}).values()),
+        "cart_count": sum(session.get(CART_SESSION_KEY, session.get("cart", {})).values()),
         "order_labels": services.ORDER_LABELS,
         "staff_roles": accounts.STAFF,
     }
@@ -89,16 +90,33 @@ def home():
     )
 
 
+def catalog_filters():
+    category = request.args.get("categoria", "").strip()
+    if category and (
+        not re.fullmatch(DatabaseIdConverter.regex, category) or not 1 <= int(category) <= MAX_DATABASE_ID
+    ):
+        abort(404)
+    try:
+        search, sort = services.validate_catalog_query(request.args.get("q", ""), request.args.get("ordem", ""))
+    except ValidationError as error:
+        abort(current_app.make_response((
+            render_template("erro.html", title="Filtros inválidos", message=str(error)), 400,
+        )))
+    return {"q": search or None, "categoria": int(category) if category else None, "ordem": sort or None}
+
+
 @shop.get("/catalogo")
 def catalog():
-    category_id = request.args.get("categoria", type=int)
-    if category_id is not None and not 1 <= category_id <= MAX_DATABASE_ID:
-        abort(404)
+    filters = catalog_filters()
+    sort = filters["ordem"] or services.DEFAULT_CATALOG_SORT
     return render_template(
         "catalogo.html",
-        products=services.catalog(category_id),
+        products=services.catalog(filters["categoria"], search=filters["q"] or "", sort=sort),
         categories=services.catalog_categories(),
-        selected_category=category_id,
+        filters=filters,
+        sort=sort,
+        sort_options=services.CATALOG_SORT_OPTIONS,
+        search_limit=services.CATALOG_SEARCH_LIMIT,
     )
 
 
@@ -107,7 +125,16 @@ def product_detail(product_id):
     product = services.catalog_product(product_id)
     if product is None:
         abort(404)
-    return render_template("produto.html", product=product)
+    return render_product(product, catalog_filters())
+
+
+def render_product(product, filters, **form_values):
+    all_variants = services.product_variants(product["id"])
+    variants = [variant for variant in all_variants if variant["ativo"]]
+    return render_template(
+        "produto.html", product=product, filters=filters, variants=variants,
+        inactive_count=len(all_variants) - len(variants), max_quantity=services.MAX_QUANTITY, **form_values,
+    )
 
 
 @shop.get("/imagens/<name>")
@@ -173,43 +200,59 @@ def logout():
 
 
 def update_session_cart(cart):
-    session["cart"] = cart
+    session[CART_SESSION_KEY] = cart
     session.pop("checkout", None)
+
+
+@shop.before_request
+def upgrade_session_cart():
+    if "cart" in session:
+        update_session_cart(services.upgrade_cart(session.pop("cart")))
 
 
 @shop.get("/carrinho")
 def cart():
-    lines, total = services.cart_summary(session.get("cart", {}))
+    lines, total = services.cart_summary(session.get(CART_SESSION_KEY, {}))
     return render_template("carrinho.html", lines=lines, total=total,
                            ready=bool(lines) and not any(line["problem"] for line in lines))
 
 
 @shop.post("/carrinho/adicionar/<dbid:product_id>")
 def add_to_cart(product_id):
+    filters = catalog_filters()
     quantity = request.form.get("quantidade", "")
+    selection = request.form.get("variante_id", "")
     try:
-        update_session_cart(services.change_cart(session.get("cart", {}), product_id, quantity, add=True))
+        update_session_cart(services.add_product_to_cart(
+            session.get(CART_SESSION_KEY, {}), product_id, selection, quantity,
+        ))
     except ValidationError as error:
         product = services.catalog_product(product_id)
         if product:
-            return render_template("produto.html", product=product, error=error, quantity=quantity), 422
+            return render_product(product, filters, error=error, quantity=quantity, selection=selection), 422
         flash(str(error), "error")
-        return redirect(url_for("shop.catalog"), code=303)
-    flash("Produto adicionado ao carrinho.", "success")
-    return redirect(url_for("shop.cart"), code=303)
+        return redirect(url_for("shop.catalog", **filters), code=303)
+    added_quantity = int(quantity)
+    message = (
+        "1 unidade adicionada ao carrinho."
+        if added_quantity == 1
+        else f"{added_quantity} unidades adicionadas ao carrinho."
+    )
+    flash(message, "success")
+    return redirect(url_for("shop.product_detail", product_id=product_id, **filters), code=303)
 
 
-@shop.post("/carrinho/<dbid:product_id>")
-def update_cart(product_id):
-    contents = session.get("cart", {})
-    if str(product_id) not in contents:
+@shop.post("/carrinho/<dbid:variant_id>")
+def update_cart(variant_id):
+    contents = session.get(CART_SESSION_KEY, {})
+    if str(variant_id) not in contents:
         abort(404)
     action = request.form.get("acao")
     if action == "remover":
-        update_session_cart({key: value for key, value in contents.items() if key != str(product_id)})
+        update_session_cart({key: value for key, value in contents.items() if key != str(variant_id)})
     elif action == "atualizar":
         try:
-            update_session_cart(services.change_cart(contents, product_id, request.form.get("quantidade", "")))
+            update_session_cart(services.change_cart(contents, variant_id, request.form.get("quantidade", "")))
         except ValidationError as error:
             flash(str(error), "error")
     else:
@@ -220,7 +263,7 @@ def update_cart(product_id):
 @shop.route("/finalizar", methods=["GET", "POST"])
 @auth.roles_required(accounts.BUYER, checkout=True)
 def checkout():
-    contents = session.get("cart", {})
+    contents = session.get(CART_SESSION_KEY, {})
     saved = session.get("checkout", {})
     if request.method == "POST":
         token = request.form.get("confirmacao", "")
