@@ -1,13 +1,24 @@
 from .database import connection
 
 
-def public_products(category_id=None):
+PUBLIC_PRODUCT_ORDER = {
+    None: "p.id",
+    "nome": "catalog_name_key(p.nome), p.id",
+    "preco_asc": "p.preco_centimos ASC, p.id",
+    "preco_desc": "p.preco_centimos DESC, p.id",
+    "recentes": "p.id DESC",
+}
+
+
+def public_products(category_id=None, *, search="", sort=None):
+    order_by = PUBLIC_PRODUCT_ORDER[sort]
     return connection().execute(
-        """SELECT p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa
+        f"""SELECT p.*, c.nome AS categoria_nome, c.ativo AS categoria_ativa
            FROM produtos AS p JOIN categorias AS c ON p.categoria_id = c.id
            WHERE p.ativo = 1 AND c.ativo = 1 AND (? IS NULL OR c.id = ?)
-           ORDER BY p.id""",
-        (category_id, category_id),
+             AND (? = '' OR instr(unicode_casefold(p.nome), unicode_casefold(?)) > 0)
+           ORDER BY {order_by}""",
+        (category_id, category_id, search, search),
     ).fetchall()
 
 

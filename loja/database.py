@@ -1,10 +1,19 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from unicodedata import combining, normalize
 
 import click
 from flask import current_app, g
 from flask.cli import with_appcontext
+
+
+def unicode_casefold(value):
+    return normalize("NFC", value.casefold())
+
+
+def catalog_name_key(value):
+    return "".join(char for char in normalize("NFD", value.casefold()) if not combining(char))
 
 
 def connection():
@@ -12,6 +21,8 @@ def connection():
         db = sqlite3.connect(current_app.config["DATABASE"], isolation_level=None, timeout=5)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
+        db.create_function("unicode_casefold", 1, unicode_casefold, deterministic=True)
+        db.create_function("catalog_name_key", 1, catalog_name_key, deterministic=True)
         g.db = db
     return g.db
 

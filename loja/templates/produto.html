@@ -3,8 +3,8 @@
 {% block title %}{{ product.nome }}{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Percurso">
-  <a href="{{ url_for('shop.catalog') }}">Catálogo</a>
-  <a href="{{ url_for('shop.catalog', categoria=product.categoria_id) }}">{{ product.categoria_nome }}</a>
+  <a href="{{ url_for('shop.catalog', **filters) }}">Catálogo</a>
+  <a href="{{ url_for('shop.catalog', **dict(filters, categoria=product.categoria_id)) }}">{{ product.categoria_nome }}</a>
 </nav>
 <div class="product-detail">
   {{ product_image(product, 'detail-image') }}
@@ -16,7 +16,7 @@
     {{ form_error(error) }}
     {% if product.stock %}
       <p class="availability">{{ product.stock }} em stock</p>
-      <form class="product-order" method="post" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}">
+      <form class="product-order" method="post" action="{{ url_for('shop.add_to_cart', product_id=product.id, **filters) }}">
         {{ csrf() }}
         <label for="quantidade">Quantidade</label>
         <div class="form-actions">

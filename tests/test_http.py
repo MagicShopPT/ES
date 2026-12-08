@@ -1,7 +1,9 @@
 import io
 import re
+from html import unescape
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from loja import accounts, services
@@ -38,6 +40,96 @@ def test_paginas_publicas_e_filtros(client):
     assert client.get("/catalogo?categoria=9999999999999999999").status_code == 404
     assert client.get("/static/css/loja.css").status_code == 200
     assert client.get("/static/img/colecao.webp").status_code == 200
+
+
+@pytest.mark.parametrize("term", ["Estrela do Norte", "  bOnÉ eStReLa  ", "BONE\u0301 ESTRELA"])
+def test_pesquisa_catalogo_por_nome_sem_distinguir_maiusculas(client, term):
+    response = client.get("/catalogo", query_string={"q": term})
+    assert response.status_code == 200
+    assert re.findall(r"<h3>(.*?)</h3>", response.get_data(as_text=True)) == ["Boné Estrela do Norte"]
+
+
+@pytest.mark.parametrize("term", ["artigo inexistente", "sarja", "%", "_"])
+def test_pesquisa_catalogo_sem_resultados(client, term):
+    response = client.get("/catalogo", query_string={"q": term})
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Não foram encontrados produtos." in html
+    assert 'class="product-card"' not in html
+
+
+def test_pesquisa_com_categoria_e_preservacao_dos_filtros(client):
+    response = client.get("/catalogo", query_string={"q": "Lua", "categoria": 2, "ordem": "preco_desc"})
+    assert response.status_code == 200
+    html = unescape(response.get_data(as_text=True))
+    assert re.findall(r"<h3>(.*?)</h3>", html) == ["Boné Lua de Bronze"]
+    assert '<input type="hidden" name="categoria" value="2">' in html
+    assert 'type="search" value="Lua"' in html
+    assert '<option value="preco_desc" selected>' in html
+    assert 'href="/catalogo?q=Lua&ordem=preco_desc">Todos</a>' in html
+    assert 'href="/catalogo?q=Lua&categoria=1&ordem=preco_desc">T-shirts</a>' in html
+
+    detail_path = "/produtos/4?q=Lua&categoria=2&ordem=preco_desc"
+    assert f'href="{detail_path}"' in html
+    detail = client.get(detail_path)
+    assert detail.status_code == 200
+    html = unescape(detail.get_data(as_text=True))
+    assert 'href="/catalogo?q=Lua&categoria=2&ordem=preco_desc">Catálogo</a>' in html
+    form_path = "/carrinho/adicionar/4?q=Lua&categoria=2&ordem=preco_desc"
+    assert f'action="{form_path}"' in html
+
+    invalid = client.post(form_path, data={"csrf_token": hidden(detail), "quantidade": "0"})
+    assert invalid.status_code == 422
+    assert f'action="{form_path}"' in unescape(invalid.get_data(as_text=True))
+
+
+@pytest.mark.parametrize(("sort", "expected"), [
+    ("preco_asc", [7, 8, 11, 12, 5, 6, 3, 4, 1, 2, 9, 10]),
+    ("preco_desc", [9, 10, 1, 2, 3, 4, 5, 6, 11, 12, 7, 8]),
+    ("recentes", list(range(12, 0, -1))),
+])
+def test_ordenacao_catalogo(client, sort, expected):
+    response = client.get("/catalogo", query_string={"ordem": sort})
+    assert response.status_code == 200
+    product_ids = re.findall(r'class="product-link" href="/produtos/(\d+)', response.get_data(as_text=True))
+    assert [int(product_id) for product_id in product_ids] == expected
+
+
+def test_ordenacao_alfabetica_catalogo(app, client):
+    with app.app_context():
+        services.save_product("Álbum de coleção", "", 2, "12", 4, True)
+        services.save_product("zéfiro", "", 2, "14", 4, True)
+    expected = ["Álbum de coleção", "Boné Estrela do Norte", "Boné Lua de Bronze", "zéfiro"]
+    for query in ({"categoria": 2}, {"categoria": 2, "ordem": "nome"}):
+        response = client.get("/catalogo", query_string=query)
+        assert response.status_code == 200
+        assert re.findall(r"<h3>(.*?)</h3>", response.get_data(as_text=True)) == expected
+
+
+@pytest.mark.parametrize(("query", "status"), [
+    ({"categoria": "bonés"}, 404),
+    ({"categoria": 0}, 404),
+    ({"categoria": "9" * 50}, 404),
+    ({"ordem": "aleatoria"}, 400),
+    ({"q": "a" * 121}, 400),
+    ({"q": "boné\x00"}, 400),
+])
+def test_catalogo_rejeita_parametros_invalidos(client, query, status):
+    assert client.get("/catalogo", query_string=query).status_code == status
+
+
+def test_pesquisa_catalogo_exclui_produtos_e_categorias_inativos(app, client):
+    with app.app_context():
+        services.save_product("Boné desativado", "", 2, "12", 6, False)
+        category_id = services.save_category("Acessórios", "", True)
+        services.save_product("Boné de treino", "", category_id, "14", 3, True)
+        services.save_category("Acessórios", "", False, category_id)
+
+    response = client.get("/catalogo", query_string={"q": "Boné"})
+    assert response.status_code == 200
+    assert re.findall(r"<h3>(.*?)</h3>", response.get_data(as_text=True)) == [
+        "Boné Estrela do Norte", "Boné Lua de Bronze",
+    ]
 
 
 def test_percurso_do_comprador_e_historico_privado(app, client, password):

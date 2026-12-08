@@ -1,3 +1,4 @@
+import re
 from uuid import uuid4
 
 from flask import (
@@ -89,16 +90,33 @@ def home():
     )
 
 
+def catalog_filters():
+    category = request.args.get("categoria", "").strip()
+    if category and (
+        not re.fullmatch(DatabaseIdConverter.regex, category) or not 1 <= int(category) <= MAX_DATABASE_ID
+    ):
+        abort(404)
+    try:
+        search, sort = services.validate_catalog_query(request.args.get("q", ""), request.args.get("ordem", ""))
+    except ValidationError as error:
+        abort(current_app.make_response((
+            render_template("erro.html", title="Filtros inválidos", message=str(error)), 400,
+        )))
+    return {"q": search or None, "categoria": int(category) if category else None, "ordem": sort or None}
+
+
 @shop.get("/catalogo")
 def catalog():
-    category_id = request.args.get("categoria", type=int)
-    if category_id is not None and not 1 <= category_id <= MAX_DATABASE_ID:
-        abort(404)
+    filters = catalog_filters()
+    sort = filters["ordem"] or services.DEFAULT_CATALOG_SORT
     return render_template(
         "catalogo.html",
-        products=services.catalog(category_id),
+        products=services.catalog(filters["categoria"], search=filters["q"] or "", sort=sort),
         categories=services.catalog_categories(),
-        selected_category=category_id,
+        filters=filters,
+        sort=sort,
+        sort_options=services.CATALOG_SORT_OPTIONS,
+        search_limit=services.CATALOG_SEARCH_LIMIT,
     )
 
 
@@ -107,7 +125,7 @@ def product_detail(product_id):
     product = services.catalog_product(product_id)
     if product is None:
         abort(404)
-    return render_template("produto.html", product=product)
+    return render_template("produto.html", product=product, filters=catalog_filters())
 
 
 @shop.get("/imagens/<name>")
@@ -186,15 +204,16 @@ def cart():
 
 @shop.post("/carrinho/adicionar/<dbid:product_id>")
 def add_to_cart(product_id):
+    filters = catalog_filters()
     quantity = request.form.get("quantidade", "")
     try:
         update_session_cart(services.change_cart(session.get("cart", {}), product_id, quantity, add=True))
     except ValidationError as error:
         product = services.catalog_product(product_id)
         if product:
-            return render_template("produto.html", product=product, error=error, quantity=quantity), 422
+            return render_template("produto.html", product=product, error=error, quantity=quantity, filters=filters), 422
         flash(str(error), "error")
-        return redirect(url_for("shop.catalog"), code=303)
+        return redirect(url_for("shop.catalog", **filters), code=303)
     flash("Produto adicionado ao carrinho.", "success")
     return redirect(url_for("shop.cart"), code=303)
 

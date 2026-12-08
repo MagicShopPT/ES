@@ -6,21 +6,37 @@
   <p class="eyebrow">Loja Premodern Portugal</p>
   <h1>Catálogo</h1>
 </header>
+<form class="catalog-form" role="search" aria-label="Pesquisar e ordenar produtos" method="get" action="{{ url_for('shop.catalog') }}">
+  {% if filters.categoria is not none %}
+    <input type="hidden" name="categoria" value="{{ filters.categoria }}">
+  {% endif %}
+  <div>
+    <label for="q">Nome do produto</label>
+    <input id="q" name="q" type="search" value="{{ filters.q or '' }}" maxlength="{{ search_limit }}">
+  </div>
+  <div>
+    <label for="ordem">Ordenar por</label>
+    <select id="ordem" name="ordem">
+      {% for value, label in sort_options.items() %}
+        <option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="button" type="submit">Aplicar filtros</button>
+</form>
 <nav class="filter-bar" aria-label="Filtrar produtos por categoria">
-  <a href="{{ url_for('shop.catalog') }}"{% if selected_category is none %} aria-current="page"{% endif %}>Todos</a>
+  <a href="{{ url_for('shop.catalog', **dict(filters, categoria=none)) }}"{% if filters.categoria is none %} aria-current="page"{% endif %}>Todos</a>
   {% for category in categories %}
-    <a href="{{ url_for('shop.catalog', categoria=category.id) }}"{% if category.id == selected_category %} aria-current="page"{% endif %}>{{ category.nome }}</a>
+    <a href="{{ url_for('shop.catalog', **dict(filters, categoria=category.id)) }}"{% if category.id == filters.categoria %} aria-current="page"{% endif %}>{{ category.nome }}</a>
   {% endfor %}
 </nav>
-{% if selected_category is not none %}
-  {% for category in categories if category.id == selected_category %}
-    {% if category.descricao %}<p class="category-copy">{{ category.descricao }}</p>{% endif %}
-  {% endfor %}
-{% endif %}
+{% for category in categories if category.id == filters.categoria and category.descricao %}
+  <p class="category-copy">{{ category.descricao }}</p>
+{% endfor %}
 {% if products %}
   <h2 class="result-count">{{ products|length }} {{ 'produto' if products|length == 1 else 'produtos' }}</h2>
-  {{ product_cards(products) }}
+  {{ product_cards(products, filters) }}
 {% else %}
-  <p class="empty">De momento, não há produtos nesta seleção.</p>
+  <p class="empty">Não foram encontrados produtos.</p>
 {% endif %}
 {% endblock %}

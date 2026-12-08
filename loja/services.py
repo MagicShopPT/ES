@@ -6,6 +6,14 @@ from .validation import ValidationError, description_text, price_cents, required
 
 MAX_CART_LINES = 30
 MAX_QUANTITY = 1_000_000
+CATALOG_SEARCH_LIMIT = 120
+DEFAULT_CATALOG_SORT = "nome"
+CATALOG_SORT_OPTIONS = {
+    "nome": "Nome A–Z",
+    "preco_asc": "Preço crescente",
+    "preco_desc": "Preço decrescente",
+    "recentes": "Mais recentes",
+}
 ORDER_LABELS = {
     "pendente": "Pendente",
     "em_preparacao": "Em preparação",
@@ -20,8 +28,17 @@ TRANSITIONS = {
 }
 
 
-def catalog(category_id=None):
-    return repo.public_products(category_id)
+def validate_catalog_query(search, sort):
+    search = search.strip()
+    if len(search) > CATALOG_SEARCH_LIMIT or "\x00" in search:
+        raise ValidationError(f"Indique um nome de produto com até {CATALOG_SEARCH_LIMIT} caracteres.", "q")
+    if sort and sort not in CATALOG_SORT_OPTIONS:
+        raise ValidationError("Selecione uma opção de ordenação do catálogo.", "ordem")
+    return search, sort
+
+
+def catalog(category_id=None, *, search="", sort=None):
+    return repo.public_products(category_id, search=search, sort=sort)
 
 
 def catalog_categories():

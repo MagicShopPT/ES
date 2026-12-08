@@ -26,11 +26,11 @@
   {% endif %}
 {% endmacro %}
 
-{% macro product_cards(products) %}
+{% macro product_cards(products, filters={}) %}
   <div class="product-grid">
     {% for product in products %}
       <article class="product-card">
-        <a class="product-link" href="{{ url_for('shop.product_detail', product_id=product.id) }}">
+        <a class="product-link" href="{{ url_for('shop.product_detail', product_id=product.id, **filters) }}">
           {{ product_image(product) }}
           <div class="card-copy">
             <p class="eyebrow">{{ product.categoria_nome }}</p>

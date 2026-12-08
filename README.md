@@ -55,10 +55,20 @@ Abra [a loja local](http://127.0.0.1:5000). Para experimentar uma encomenda, use
 
 | Perfil | Operações |
 | --- | --- |
-| Visitante | Consultar a página inicial, o catálogo por categoria e cada produto. Adicionar artigos ao carrinho, alterar quantidades e remover artigos. Registar-se como comprador ou iniciar sessão. |
+| Visitante | Consultar a página inicial e cada produto. Pesquisar no catálogo por nome, filtrar por categoria e ordenar os resultados. Adicionar artigos ao carrinho, alterar quantidades e remover artigos. Registar-se como comprador ou iniciar sessão. |
 | Comprador | Confirmar encomendas sem pagamento online e consultar apenas o histórico e o detalhe das próprias encomendas. |
 | Administrador | Criar, consultar, editar, ativar e desativar categorias e produtos. Gerir stock, preços e imagens. Consultar encomendas e avançar o estado ou cancelar quando permitido. |
 | Root | Efetuar as operações de gestão comercial e criar, consultar, editar, ativar e desativar contas de administrador. Pode redefinir a palavra-passe dessas contas. |
+
+### Pesquisa no catálogo
+
+O catálogo aceita parâmetros GET que podem ser combinados no mesmo URL, como em `/catalogo?q=lua&categoria=2&ordem=preco_asc`.
+
+| Parâmetro | Valor |
+| --- | --- |
+| `q` | Parte do nome do produto, até 120 caracteres. A pesquisa ignora diferenças de maiúsculas e minúsculas e distingue acentos. |
+| `categoria` | Identificador da categoria. Omita o parâmetro para pesquisar em todas as categorias ativas. |
+| `ordem` | `nome` (A–Z e opção por omissão), `preco_asc`, `preco_desc` ou `recentes` (identificador decrescente). |
 
 ### Regras principais
 
