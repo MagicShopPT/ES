@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from loja import accounts, services
+from loja import accounts, repository, services
+from loja.database import transaction
 
 
 def hidden(response, field="csrf_token"):
@@ -220,6 +221,75 @@ def test_root_cli_e_permissoes_de_administracao(app, client, password):
     assert login(admin, "admin@example.test", password).status_code == 422
     assert form(client, edit, email="operador@example.test", ativo="1").status_code == 303
     assert login(admin, "operador@example.test", password).status_code == 303
+
+
+def test_painel_root_sem_produtos_ou_encomendas(empty_app, password):
+    with empty_app.app_context():
+        accounts.create_root("root@example.test", password)
+
+    root = empty_app.test_client()
+    assert login(root, "root@example.test", password).location == "/gestao/"
+    response = root.get("/gestao/")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<dd id="active-products">0</dd>' in html
+    assert '<dd id="pending-orders">0</dd>' in html
+    assert '<dd id="low-stock">0</dd>' in html
+    assert '<dd id="order-total">0,00 €</dd>' in html
+    for path in ("categorias", "produtos", "encomendas", "administradores"):
+        assert f'href="/gestao/{path}"' in html
+
+
+def test_painel_administrador_conta_produtos_stock_e_encomendas(empty_app, password):
+    with empty_app.app_context():
+        root = accounts.create_root("root@example.test", password)
+        accounts.save_administrator(root, "admin@example.test", password)
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        category = services.save_category("Acessórios", "", True)
+        for name, stock, active in (
+            ("Esgotado", 0, True),
+            ("Stock no limite", 5, True),
+            ("Stock acima do limite", 6, True),
+            ("Ativo com stock", 12, True),
+            ("Inativo em stock reduzido", 4, False),
+            ("Inativo com stock", 10, False),
+        ):
+            services.save_product(name, "", category, "10", stock, active)
+        with transaction():
+            repository.insert_order(buyer, 123450, "a" * 32)
+            preparation = repository.insert_order(buyer, 234, "b" * 32)
+            repository.update_order_status(preparation, "em_preparacao")
+            sent = repository.insert_order(buyer, 5, "c" * 32)
+            repository.update_order_status(sent, "enviada")
+            canceled = repository.insert_order(buyer, 9999, "d" * 32)
+            repository.update_order_status(canceled, "cancelada")
+
+    admin = empty_app.test_client()
+    assert login(admin, "admin@example.test", password).location == "/gestao/"
+    response = admin.get("/gestao/")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<dd id="active-products">4</dd>' in html
+    assert '<dd id="pending-orders">1</dd>' in html
+    assert '<dd id="low-stock">3</dd>' in html
+    assert '<dd id="order-total">1 236,89 €</dd>' in html
+    for path in ("categorias", "produtos", "encomendas"):
+        assert f'href="/gestao/{path}"' in html
+    assert 'href="/gestao/administradores"' not in html
+
+
+def test_painel_recusa_acesso_ao_visitante_e_ao_comprador(empty_app, password):
+    with empty_app.app_context():
+        accounts.register_buyer("comprador@example.test", password)
+
+    client = empty_app.test_client()
+    visitor = client.get("/gestao/")
+    assert visitor.status_code == 302
+    assert visitor.location == "/entrar"
+    assert login(client, "comprador@example.test", password).location == "/"
+    buyer = client.get("/gestao/")
+    assert buyer.status_code == 403
+    assert 'id="order-total"' not in buyer.get_data(as_text=True)
 
 
 def test_gestao_de_catalogo_e_upload_real(app, client, password):

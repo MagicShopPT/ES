@@ -28,6 +28,23 @@ def categories(only_active=False):
     ).fetchall()
 
 
+def dashboard_stats():
+    return connection().execute(
+        """SELECT product_stats.active_products, product_stats.low_stock,
+                  order_stats.pending_orders, order_stats.order_total_cents
+           FROM (
+               SELECT COUNT(*) FILTER (WHERE ativo = 1) AS active_products,
+                      COUNT(*) FILTER (WHERE stock <= 5) AS low_stock
+               FROM produtos
+           ) AS product_stats
+           CROSS JOIN (
+               SELECT COUNT(*) FILTER (WHERE estado = 'pendente') AS pending_orders,
+                      COALESCE(SUM(total_centimos) FILTER (WHERE estado <> 'cancelada'), 0) AS order_total_cents
+               FROM encomendas
+           ) AS order_stats"""
+    ).fetchone()
+
+
 def demo_loaded():
     return connection().execute("SELECT 1 FROM cargas_demo WHERE versao = 1").fetchone() is not None
 

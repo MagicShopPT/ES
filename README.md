@@ -57,7 +57,7 @@ Abra [a loja local](http://127.0.0.1:5000). Para experimentar uma encomenda, use
 | --- | --- |
 | Visitante | Consultar a página inicial e cada produto. Pesquisar no catálogo por nome, filtrar por categoria e ordenar os resultados. Adicionar artigos ao carrinho, alterar quantidades e remover artigos. Registar-se como comprador ou iniciar sessão. |
 | Comprador | Confirmar encomendas sem pagamento online e consultar apenas o histórico e o detalhe das próprias encomendas. |
-| Administrador | Criar, consultar, editar, ativar e desativar categorias e produtos. Gerir stock, preços e imagens. Consultar encomendas e avançar o estado ou cancelar quando permitido. |
+| Administrador | Consultar os indicadores de gestão. Criar, consultar, editar, ativar e desativar categorias e produtos. Gerir stock, preços e imagens. Consultar encomendas e avançar o estado ou cancelar quando permitido. |
 | Root | Efetuar as operações de gestão comercial e criar, consultar, editar, ativar e desativar contas de administrador. Pode redefinir a palavra-passe dessas contas. |
 
 ### Pesquisa no catálogo
@@ -69,6 +69,10 @@ O catálogo aceita parâmetros GET que podem ser combinados no mesmo URL, como e
 | `q` | Parte do nome do produto, até 120 caracteres. A pesquisa ignora diferenças de maiúsculas e minúsculas e distingue acentos. |
 | `categoria` | Identificador da categoria. Omita o parâmetro para pesquisar em todas as categorias ativas. |
 | `ordem` | `nome` (A–Z e opção por omissão), `preco_asc`, `preco_desc` ou `recentes` (identificador decrescente). |
+
+### Painel de gestão
+
+Em **Gestão**, Root e Administrador podem consultar o número de produtos ativos, de encomendas pendentes e de produtos com 0 a 5 unidades em stock, incluindo os esgotados e os inativos. O total em euros corresponde à soma dos valores registados das encomendas não canceladas.
 
 ### Regras principais
 

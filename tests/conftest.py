@@ -8,7 +8,7 @@ from loja.demo import load_demo
 
 
 @pytest.fixture
-def app(tmp_path):
+def empty_app(tmp_path):
     application = create_app({
         "TESTING": True,
         "PROPAGATE_EXCEPTIONS": True,
@@ -18,8 +18,14 @@ def app(tmp_path):
     })
     with application.app_context():
         init_db()
-        load_demo()
     return application
+
+
+@pytest.fixture
+def app(empty_app):
+    with empty_app.app_context():
+        load_demo()
+    return empty_app
 
 
 @pytest.fixture

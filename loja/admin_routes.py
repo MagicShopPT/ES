@@ -15,7 +15,7 @@ def protect_management():
 
 @admin.get("/")
 def dashboard():
-    return render_template("gestao/painel.html")
+    return render_template("gestao/painel.html", stats=services.dashboard_stats())
 
 
 @admin.get("/categorias")

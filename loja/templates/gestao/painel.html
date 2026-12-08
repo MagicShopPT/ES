@@ -6,6 +6,24 @@
   <h1>Painel de gestão</h1>
   <p>{{ g.user.email }}</p>
 </header>
+<dl class="dashboard-stats" aria-label="Indicadores da loja">
+  <div>
+    <dt>Produtos ativos</dt>
+    <dd id="active-products">{{ stats.active_products }}</dd>
+  </div>
+  <div>
+    <dt>Encomendas pendentes</dt>
+    <dd id="pending-orders">{{ stats.pending_orders }}</dd>
+  </div>
+  <div>
+    <dt>Produtos com stock de 0 a 5</dt>
+    <dd id="low-stock">{{ stats.low_stock }}</dd>
+  </div>
+  <div>
+    <dt>Total registado em encomendas não canceladas</dt>
+    <dd id="order-total">{{ stats.order_total_cents | euros }}</dd>
+  </div>
+</dl>
 <div class="management-grid">
   <a href="{{ url_for('admin.category_list') }}"><h2>Categorias</h2><p>Organize o catálogo e escolha as categorias visíveis.</p></a>
   <a href="{{ url_for('admin.product_list') }}"><h2>Produtos</h2><p>Atualize artigos, imagens, preços e stock.</p></a>

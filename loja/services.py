@@ -45,6 +45,10 @@ def catalog_categories():
     return repo.categories(only_active=True)
 
 
+def dashboard_stats():
+    return repo.dashboard_stats()
+
+
 def featured_products():
     result = {}
     for product in catalog():
