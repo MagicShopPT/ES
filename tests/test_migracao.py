@@ -117,6 +117,18 @@ def test_migracao_recusa_base_com_referencias_invalidas(legacy_database):
         assert db.execute("SELECT produto_id FROM linhas_encomenda WHERE encomenda_id = 37").fetchone()[0] == 99
 
 
+def test_migracao_recusa_versao_desconhecida_sem_alteracoes(legacy_database):
+    with closing(sqlite3.connect(legacy_database)) as db:
+        db.execute("PRAGMA user_version = 9")
+        db.commit()
+    before = legacy_database.read_bytes()
+
+    with pytest.raises(MigrationError, match="Versão de esquema desconhecida: 9"):
+        migrate_file(legacy_database)
+
+    assert legacy_database.read_bytes() == before
+
+
 def test_sqlite_impede_variantes_invalidas_e_linhas_com_produto_incorreto(app):
     with app.app_context():
         db = connection()

@@ -216,6 +216,54 @@ def test_cancelamento_restaura_stock_uma_vez_e_estados_validos(app, password):
         assert services.product(1)["stock"] == 17
 
 
+def test_falha_ao_repor_stock_reverte_o_cancelamento(app, password, monkeypatch):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        medium = services.save_variant(1, "M", "Preta", 8, True)
+        large = services.save_variant(1, "L", "Preta", 4, True)
+        order_id = place_order(buyer, {str(medium): 2, str(large): 1})
+        restore_stock = repository.restore_stock
+        revision = repository.product(1)["revisao"]
+        restored = []
+
+        def fail_on_second_variant(variant_id, quantity):
+            if variant_id == large:
+                raise sqlite3.OperationalError("Falha de reposição simulada.")
+            restore_stock(variant_id, quantity)
+            restored.append(variant_id)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(repository, "restore_stock", fail_on_second_variant)
+            with pytest.raises(sqlite3.OperationalError, match="Falha de reposição"):
+                services.change_order_status(order_id, "cancelada")
+
+        assert restored == [medium]
+        assert repository.order(order_id)["estado"] == "pendente"
+        assert repository.variant(medium)["stock"] == 6
+        assert repository.variant(large)["stock"] == 3
+        assert repository.product(1)["revisao"] == revision
+
+        services.change_order_status(order_id, "cancelada")
+        assert repository.order(order_id)["estado"] == "cancelada"
+        assert repository.variant(medium)["stock"] == 8
+        assert repository.variant(large)["stock"] == 4
+
+
+def test_confirmacao_recusa_variante_desativada_depois_da_revisao(app, password):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        variant_id = services.save_variant(1, "M", "Preta", 5, True)
+        cart = {str(variant_id): 2}
+        quote = quote_for(cart)
+        services.save_variant(1, "M", "Preta", 5, False, variant_id=variant_id, expected_revision=0)
+
+        with pytest.raises(ValidationError, match="disponível"):
+            services.confirm_order(buyer, cart, uuid4().hex, quote)
+
+        assert services.orders(buyer) == []
+        assert repository.variant(variant_id)["stock"] == 5
+
+
 def test_encomendas_concorrentes_nao_excedem_stock(app, password):
     with app.app_context():
         buyers = [accounts.register_buyer(f"comprador{i}@example.test", password) for i in (1, 2)]
@@ -241,6 +289,34 @@ def test_encomendas_concorrentes_nao_excedem_stock(app, password):
         assert repository.variant(variant_id)["stock"] == 6
         assert repository.variant(1)["stock"] == 18
         assert len(services.orders()) == 1
+
+
+def test_confirmacao_concorrente_reutiliza_encomenda_com_o_mesmo_token(app, password):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+        variant_id = services.save_variant(1, "M", "Preta", 5, True)
+        cart = {str(variant_id): 2}
+        quote = quote_for(cart)
+        token = uuid4().hex
+
+    start = Barrier(2, timeout=5)
+
+    def confirm():
+        with app.app_context():
+            start.wait()
+            return services.confirm_order(buyer, cart, token, quote)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(confirm)
+        second = pool.submit(confirm)
+        order_id = first.result()
+        assert second.result() == order_id
+
+    with app.app_context():
+        assert [order["id"] for order in services.orders(buyer)] == [order_id]
+        line, = repository.order_lines(order_id)
+        assert (line["variante_id"], line["quantidade"]) == (variant_id, 2)
+        assert repository.variant(variant_id)["stock"] == 3
 
 
 def test_edicao_antiga_nao_sobrescreve_stock(app, password):

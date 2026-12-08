@@ -58,6 +58,12 @@ python -m loja.migrations --database $lojaCopia
 
 O comando atualiza a versão SQLite de 0 para 1. Cria uma variante padrão por produto com o stock original, liga as linhas históricas a essa variante e confere o stock por produto, os totais das encomendas e as chaves estrangeiras. A coluna antiga de stock é removida dentro da mesma transação. Se uma verificação falhar, o SQLite reverte as alterações. A segunda execução mantém os dados de um esquema já atualizado.
 
+Para validar o ensaio, execute o mesmo comando duas vezes sobre `$lojaCopia`. Confirme que a primeira execução conclui a migração e que a segunda indica que o esquema já está atualizado. A suite de migração usa dados simulados do esquema anterior e verifica a preservação das linhas, dos totais e do stock, a integridade referencial e o rollback em caso de falha.
+
+```powershell
+python -m pytest -q tests/test_migracao.py
+```
+
 Para abrir a cópia com a aplicação, siga o procedimento de verificação visual abaixo. As imagens locais da instância ficam na subpasta `imagens`. Para testar com dados fictícios, aponte `LOJA_INSTANCE_PATH` para uma pasta vazia e execute os comandos da secção de inicialização.
 
 Para recuperar um ensaio, recomece com uma cópia nova da base original. A migração da base real exige autorização e uma cópia consistente imediatamente anterior à alteração. Caso seja necessário voltar ao esquema anterior após uma implantação, preserve a base migrada separadamente antes de restaurar a cópia pré-migração e o código anterior. Encomendas registadas após a migração devem ser reconciliadas a partir da base preservada.
@@ -126,7 +132,31 @@ Para ensaiar uma compra, altere a variante padrão de uma T-shirt para **M / Pre
 python -m pytest -q
 ```
 
+Se o Windows bloquear a escrita na pasta temporária padrão, execute o comando abaixo na raiz do projeto. Consulte o relatório para ver os casos cobertos e o registo da execução local. [Documentação de testes](docs/testes/README.md)
+
+```powershell
+New-Item -ItemType Directory -Force -Path ".test_temp" | Out-Null
+python -m pytest -q --basetemp=".test_temp\pytest" -p no:cacheprovider
+```
+
+Se o pytest receber `WinError 5` ao recriar a pasta fixa, escolha uma pasta nova dentro de `.test_temp`. Esta alternativa evita precisar de remover a pasta bloqueada.
+
+```powershell
+$lojaTempTestes = Join-Path ".test_temp" ("pytest-" + [guid]::NewGuid().ToString("N"))
+python -m pytest -q --basetemp="$lojaTempTestes" -p no:cacheprovider
+```
+
 A suite usa bases de dados e pastas de imagens temporárias. Cobre catálogo, permissões, variantes, carrinho, histórico, confirmação, cancelamento e concorrência de stock. Os testes de migração criam uma base com o esquema anterior para verificar a conservação dos dados, a repetição do comando e o rollback em caso de falha.
+
+### GitHub Actions
+
+O workflow de testes usa Ubuntu e Python 3.13, instala `requirements.txt` e executa a suite completa com `python -m pytest -q -ra`. O job mostra o total de testes aprovados e termina com erro se houver falhas. Corre em pushes para `main` e para `feature/melhorias-loja`, e em pull requests destinados a `main`. [Workflow de testes](.github/workflows/tests.yml)
+
+Quando a publicação for autorizada, envie a branch e confirme o resultado do primeiro push no separador **Actions → Testes**. Depois, abra um pull request de `feature/melhorias-loja` para `main` e confirme o resultado em **Checks**. A execução no GitHub está pendente de publicação.
+
+```powershell
+git push -u origin feature/melhorias-loja
+```
 
 ## Estrutura do projeto
 
@@ -177,3 +207,4 @@ O [diretório de diagramas](docs/diagramas/) contém casos de uso, modelo de dom
 - O e-mail identifica a conta. Não existe verificação por e-mail nem recuperação automática de palavras-passe.
 - O carrinho usa o cookie da sessão do navegador. Não é sincronizado entre dispositivos, não reserva stock e é limpo ao terminar sessão. As encomendas confirmadas ficam na base de dados.
 - As datas das encomendas são apresentadas em UTC.
+- Os testes HTTP usam o cliente Flask. A apresentação e a interação no navegador são verificadas num ensaio separado.

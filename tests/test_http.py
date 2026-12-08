@@ -173,6 +173,21 @@ def test_percurso_do_comprador_e_historico_privado(app, client, password):
         assert accounts.authenticate("comprador@example.test", password)["perfil"] == accounts.BUYER
 
 
+def test_confirmacao_exige_csrf_mesmo_com_token_de_encomenda_valido(app, client, password):
+    with app.app_context():
+        buyer = accounts.register_buyer("comprador@example.test", password)
+
+    assert login(client, "comprador@example.test", password).status_code == 303
+    detail = client.get("/produtos/1")
+    assert client.post("/carrinho/adicionar/1", data={"csrf_token": hidden(detail), "quantidade": "2"}).status_code == 303
+    review = client.get("/finalizar")
+    response = client.post("/finalizar", data={"confirmacao": hidden(review, "confirmacao")})
+    assert response.status_code == 400
+    with app.app_context():
+        assert services.orders(buyer) == []
+        assert repository.variant(1)["stock"] == 18
+
+
 def test_edicao_remocao_e_protecao_csrf(client):
     assert client.post("/carrinho/adicionar/1", data={"quantidade": 1}).status_code == 400
     assert client.post("/sair", data={"csrf_token": "inválido"}).status_code == 400
