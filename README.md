@@ -88,6 +88,8 @@ python -m flask --app app run --debug
 
 Abra a loja e use as larguras de 360, 768 e 1280 px no modo responsivo do navegador. Experimente pesquisar e ordenar pelo catálogo, escolher variantes com stocks distintos e rever duas variantes do mesmo produto no carrinho. Em **Gestão → Produtos**, use a ligação **Variantes e stock** na linha de cada produto. Nas tabelas em ecrãs estreitos, os rótulos aparecem junto dos respetivos valores.
 
+Para repetir o percurso completo com contas e dados fictícios, consulte os passos de preparação e os resultados esperados por perfil. [Guião de validação no Edge](docs/testes/validacao-final.md)
+
 ## Funcionalidades implementadas
 
 | Perfil | Operações |

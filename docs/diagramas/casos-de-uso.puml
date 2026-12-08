@@ -16,7 +16,7 @@ Administrador <|-- Root
 
 rectangle "Loja Premodern Portugal" {
   package "Loja online" {
-    usecase "Consultar catálogo por categoria\ne ver fichas de produto" as Catalogo
+    usecase "Pesquisar, filtrar e ordenar o catálogo\ne consultar fichas de produto" as Catalogo
     usecase "Selecionar variantes e\ngerir o carrinho" as Carrinho
     usecase "Registar conta de comprador" as Registo
     usecase "Iniciar sessão" as Entrar
