@@ -154,7 +154,7 @@ A suite usa bases de dados e pastas de imagens temporárias. Cobre catálogo, pe
 
 O workflow de testes usa Ubuntu e Python 3.13, instala `requirements.txt` e executa a suite completa com `python -m pytest -q -ra`. O job mostra o total de testes aprovados e termina com erro se houver falhas. Corre em pushes para `main` e para `feature/melhorias-loja`, e em pull requests destinados a `main`. [Workflow de testes](.github/workflows/tests.yml)
 
-Quando a publicação for autorizada, envie a branch e confirme o resultado do primeiro push no separador **Actions → Testes**. Depois, abra um pull request de `feature/melhorias-loja` para `main` e confirme o resultado em **Checks**. A execução no GitHub está pendente de publicação.
+Quando a publicação for autorizada, envie a branch e confirme o resultado do push no separador **Actions → Testes**. Depois, abra um pull request de `feature/melhorias-loja` para `main` e confirme o resultado em **Checks**. [Registo da primeira execução no GitHub](docs/testes/README.md#primeira-execução-no-github)
 
 ```powershell
 git push -u origin feature/melhorias-loja

@@ -69,9 +69,13 @@ Para listar os identificadores originais do pytest por módulo e parâmetro, use
 
 As definições dos 70 casos anteriores, as suas fixtures e os auxiliares foram comparados com a referência. Foram acrescentados oito casos executáveis. Os SHA-256 da base real e do backup coincidiram antes e depois da etapa.
 
+## Primeira execução no GitHub
+
+Em 8 de dezembro de 2026, o push do commit `cb5428263dfcc0a6d04613a2f16306bf12631a2f` em `feature/melhorias-loja` iniciou a primeira execução do workflow **Testes**. O job usou Ubuntu 26.04 com Python 3.13.18, instalou as versões de `requirements.txt` e terminou com **78 testes aprovados em 6,89 s**. [Execução no GitHub Actions](https://github.com/MagicShopPT/ES/actions/runs/48129253252)
+
 ## Limitações da validação
 
-- O workflow passou na análise estática com actionlint e os pacotes fixados foram obtidos para Linux x86-64 com CPython 3.13. A execução no GitHub continua pendente de publicação da branch.
+- Na ETAPA 6, o workflow passou na análise estática com actionlint e os pacotes fixados foram obtidos para Linux x86-64 com CPython 3.13. Os resultados da execução remota são registados separadamente.
 - O cliente de testes Flask valida a interação HTTP. O ensaio sem JavaScript no Edge foi executado separadamente numa instância temporária. Esta etapa incide sobre a validação técnica e o workflow.
 - Os testes de concorrência exercitam duas operações simultâneas numa base temporária. Os ensaios de migração desta etapa usam bases antigas simuladas.
 
