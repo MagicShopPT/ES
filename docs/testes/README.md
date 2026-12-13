@@ -1,6 +1,10 @@
-# Validação técnica da loja
+# Testes e validação da aplicação
 
-Registo da ETAPA 6, 8 de dezembro de 2026. A referência desta etapa é o commit local `626ab14`, com **70 testes aprovados** no Windows antes das adições. [Registo das execuções](execucao-local.txt)
+Este documento reúne os procedimentos de teste e validação da loja Premodern Portugal, incluindo os testes automatizados, os ensaios de migração da base de dados, as verificações de segurança e os testes funcionais realizados durante o desenvolvimento.
+
+A suite automatizada é executada através do pytest, utilizando bases de dados SQLite temporárias para evitar alterações aos dados habituais da aplicação.
+
+O histórico das execuções locais encontra-se em execucao-local.txt, enquanto os resultados das execuções automáticas podem ser consultados no GitHub Actions.
 
 ## Ambiente
 

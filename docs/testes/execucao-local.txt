@@ -33,7 +33,11 @@ como wheels compatíveis com Linux x86-64 ou independentes de plataforma.
 Validação estática do workflow
 > actionlint .github/workflows/tests.yml
 actionlint 1.7.12, código de saída 0.
-Execução remota no GitHub pendente de publicação.
+
+Validação no GitHub Actions após integração na branch main
+Execução: https://github.com/MagicShopPT/ES/actions/runs/48135241383
+Ambiente: Ubuntu, Python 3.13.18
+Resultado: 80 testes aprovados em 10,40 segundos.
 
 Verificação sem JavaScript
 Edge com base temporária e dados fictícios.
