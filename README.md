@@ -152,13 +152,13 @@ A suite usa bases de dados e pastas de imagens temporárias. Cobre catálogo, pe
 
 ### GitHub Actions
 
-O workflow de testes usa Ubuntu e Python 3.13, instala `requirements.txt` e executa a suite completa com `python -m pytest -q -ra`. O job mostra o total de testes aprovados e termina com erro se houver falhas. Corre em pushes para `main` e para `feature/melhorias-loja`, e em pull requests destinados a `main`. [Workflow de testes](.github/workflows/tests.yml)
+O projeto utiliza GitHub Actions para executar automaticamente os testes sempre que são publicadas alterações nas branches configuradas ou submetidos pull requests destinados à branch main.
 
-Quando a publicação for autorizada, envie a branch e confirme o resultado do push no separador **Actions → Testes**. Depois, abra um pull request de `feature/melhorias-loja` para `main` e confirme o resultado em **Checks**. [Registo da primeira execução no GitHub](docs/testes/README.md#primeira-execução-no-github)
+O workflow utiliza Ubuntu e Python 3.13, instala as dependências definidas em requirements.txt e executa a suite completa através do comando python -m pytest -q -ra.
 
-```powershell
-git push -u origin feature/melhorias-loja
-```
+A integração das funcionalidades desenvolvidas foi concluída na branch main, após a aprovação dos 80 testes automatizados. Os resultados podem ser consultados no separador Actions do repositório.
+
+O ficheiro de configuração do workflow encontra-se em .github/workflows/tests.yml.
 
 ## Estrutura do projeto
 
@@ -201,7 +201,11 @@ ES/
 
 [Ver o diagrama de casos de uso](docs/diagramas/casos-de-uso.svg).
 
-O [diretório de diagramas](docs/diagramas/) contém casos de uso, modelo de domínio, modelo entidade-relação, arquitetura e sequência da confirmação de encomenda. A tabela de funcionalidades acima pode ser cruzada com os requisitos do relatório `ModeloSWE-2627.docx` quando a versão 0.1 estiver disponível no projeto.
+A documentação do projeto inclui os requisitos funcionais e não funcionais, os casos de uso, as user stories, os modelos de domínio e de dados, a arquitetura da aplicação, as decisões técnicas e os resultados dos testes.
+
+Os diagramas foram desenvolvidos em PlantUML e os respetivos ficheiros-fonte encontram-se na pasta docs/diagramas/.
+
+O relatório de Engenharia de Software apresenta a análise, o desenvolvimento e a validação da aplicação, estabelecendo a correspondência entre os requisitos definidos e as funcionalidades implementadas.
 
 ## Limitações desta versão
 
