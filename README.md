@@ -187,7 +187,7 @@ ES/
 │   ├── templates/          Páginas Jinja, incluindo gestao/
 │   └── static/             CSS e imagens originais de demonstração
 ├── tests/                  Fixtures, testes de serviço e testes HTTP
-├── docs/                   Origem das imagens e cinco diagramas PlantUML
+├── docs/                   Origem das imagens e sete diagramas PlantUML
 └── instance/               Chave, base de dados e imagens locais, ignoradas pelo Git
 ```
 
