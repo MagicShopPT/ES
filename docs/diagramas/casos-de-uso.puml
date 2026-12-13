@@ -1,61 +1,55 @@
 @startuml
-title Premodern Portugal — Casos de uso
 left to right direction
-
-actor "Pessoa que acede à loja" as Pessoa
-actor "Visitante (sem sessão)" as Visitante
-actor Comprador
-actor Administrador
-actor Root
-actor "Operador local" as Operador
-
-Pessoa <|-- Visitante
-Pessoa <|-- Comprador
-Pessoa <|-- Administrador
-Administrador <|-- Root
-
+title Premodern Portugal — Casos de uso da aplicação web
+skinparam shadowing false
+skinparam packageStyle rectangle
+actor "Visitante" as V
+actor "Comprador" as C
+actor "Administrador" as A
+actor "Root" as R
+R --|> A
 rectangle "Loja Premodern Portugal" {
-  package "Loja online" {
-    usecase "Pesquisar, filtrar e ordenar o catálogo\ne consultar fichas de produto" as Catalogo
-    usecase "Selecionar variantes e\ngerir o carrinho" as Carrinho
-    usecase "Registar conta de comprador" as Registo
-    usecase "Iniciar sessão" as Entrar
-    usecase "Confirmar encomenda\nsem pagamento online" as Confirmar
-    usecase "Consultar histórico e detalhe\ndas próprias encomendas" as Historico
-    usecase "Terminar sessão" as Sair
-    usecase "Gerir categorias" as Categorias
-    usecase "Gerir produtos, preços e imagens" as Produtos
-    usecase "Gerir variantes e stock" as Variantes
-    usecase "Consultar indicadores de gestão" as Painel
-    usecase "Consultar todas as encomendas" as Encomendas
-    usecase "Atualizar estado da encomenda\nou cancelar" as Estado
-    usecase "Gerir contas de administrador" as Contas
-  }
-  package "Linha de comandos" {
-    usecase "Inicializar a base de dados" as Init
-    usecase "Migrar a base de dados" as Migrar
-    usecase "Carregar catálogo\nde demonstração" as Demo
-    usecase "Criar a conta Root" as CriarRoot
-  }
+  usecase "UC01\nConsultar, pesquisar e ordenar catálogo" as UC01
+  usecase "UC02\nIniciar sessão" as UC02
+  usecase "UC03\nGerir carrinho por variante" as UC03
+  usecase "UC04\nConfirmar encomenda" as UC04
+  usecase "UC05\nGerir categorias" as UC05
+  usecase "UC06\nAtualizar estado da encomenda" as UC06
+  usecase "UC07\nGerir administradores" as UC07
+  usecase "UC08\nGerir variantes e stock" as UC08
+  usecase "UC09\nConsultar indicadores de gestão" as UC09
+  usecase "UC10\nRegistar conta de comprador" as UC10
+  usecase "UC11\nConsultar histórico e detalhe de encomendas" as UC11
+  usecase "UC12\nGerir produtos, preços e imagens" as UC12
+  usecase "UC13\nConsultar encomendas da loja" as UC13
+  usecase "UC14\nTerminar sessão" as UC14
 }
-
-Pessoa -- Catalogo
-Pessoa -- Carrinho
-Visitante -- Registo
-Visitante -- Entrar
-Comprador -- Confirmar
-Comprador -- Historico
-Comprador -- Sair
-Administrador -- Sair
-Administrador -- Categorias
-Administrador -- Produtos
-Administrador -- Variantes
-Administrador -- Painel
-Administrador -- Encomendas
-Administrador -- Estado
-Root -- Contas
-Init -- Operador
-Migrar -- Operador
-Demo -- Operador
-CriarRoot -- Operador
+V -- UC01
+V -- UC03
+V -- UC02
+V -- UC10
+C -- UC01
+C -- UC03
+C -- UC02
+C -- UC04
+C -- UC11
+C -- UC14
+A -- UC01
+A -- UC02
+A -- UC14
+A -- UC05
+A -- UC06
+A -- UC08
+A -- UC09
+A -- UC12
+A -- UC13
+R -- UC07
+note bottom of UC03
+  A adição confirma na mesma ficha;
+  diferentes variantes são linhas distintas.
+end note
+note bottom of UC04
+  Só Comprador confirma encomendas.
+  Não existe pagamento online.
+end note
 @enduml

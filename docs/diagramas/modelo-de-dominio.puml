@@ -1,28 +1,27 @@
 @startuml
 title Premodern Portugal — Modelo de domínio
 hide methods
-
+skinparam classAttributeIconSize 0
 class Utilizador {
-  e-mail
+  email
   perfil: Perfil
   ativo
 }
 enum Perfil {
-  Root
-  Administrador
-  Comprador
+  root
+  administrador
+  comprador
 }
-
 class Categoria {
   nome
-  descrição
+  descricao
   ativo
 }
 class Produto {
   nome
-  descrição
-  preço em cêntimos
-  stock total {derivado}
+  descricao
+  preco_centimos
+  stock_total: derivado
   imagem
   ativo
 }
@@ -33,42 +32,44 @@ class "Variante de produto" as Variante {
   ativo
 }
 class Carrinho <<sessão Flask>>
-class "Artigo do carrinho" as Artigo {
+class "Linha de carrinho" as ItemCarrinho {
+  variante_id
   quantidade
 }
 class Encomenda {
-  identificador
-  data
+  criada_em
   estado: Estado
-  total em cêntimos
+  total_centimos
+  token_confirmacao
 }
 enum Estado {
-  Pendente
-  Em preparação
-  Enviada
-  Cancelada
+  pendente
+  em_preparacao
+  enviada
+  cancelada
 }
 class "Linha de encomenda" as Linha {
-  nome histórico do produto
-  tamanho e cor históricos
+  nome_produto: histórico
+  tamanho: histórico
+  cor: histórico
   quantidade
-  preço unitário histórico em cêntimos
-  subtotal em cêntimos
+  preco_unitario_centimos: histórico
+  subtotal_centimos: calculado
 }
-
 Utilizador --> Perfil
 Categoria "1" -- "0..*" Produto
 Produto "1" *-- "1..*" Variante
-Carrinho "1" *-- "0..*" Artigo
-Artigo "0..*" --> "1" Variante
+Carrinho "1" *-- "0..*" ItemCarrinho
+ItemCarrinho "0..*" --> "1" Variante : seleciona
 Utilizador "1" -- "0..*" Encomenda : comprador
 Encomenda "1" *-- "1..*" Linha
 Linha "0..*" --> "1" Produto
 Linha "0..*" --> "1" Variante
 Encomenda --> Estado
 note right of Produto
-  Preço comum a todas as variantes.
-  Stock disponível calculado a partir
-  das variantes ativas.
+  Preço partilhado pelas variantes.
+  Stock derivado das variantes;
+  a disponibilidade depende do estado
+  da variante, produto e categoria.
 end note
 @enduml

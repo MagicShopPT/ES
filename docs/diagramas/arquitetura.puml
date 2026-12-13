@@ -1,58 +1,48 @@
 @startuml
-title Premodern Portugal — Monólito modular
+title Premodern Portugal — Arquitetura modular Flask
 left to right direction
-
-actor "Utilizador" as Pessoa
-actor "Operador local" as Operador
-
+skinparam componentStyle rectangle
+actor "Utilizador web" as User
+actor "Operador local" as Operator
 rectangle "Aplicação Flask" {
-  package "Apresentação" {
-    component "routes.py\nadmin_routes.py" as Rotas
-    component "auth.py" as Sessao
-    component "templates/\nstatic/" as HTML
+  package "Apresentação e controlo de acesso" {
+    component "routes.py\nadmin_routes.py" as Routes
+    component "auth.py\nFlask-WTF/CSRF" as Auth
+    component "templates/\nstatic/css/ e static/js/" as UI
     component "cli.py" as CLI
   }
-  package "Lógica da aplicação" {
-    component "services.py" as Servicos
-    component "accounts.py" as Contas
-    component "validation.py" as Validacao
+  package "Serviços e regras de negócio" {
+    component "services.py" as Service
+    component "accounts.py" as Accounts
+    component "validation.py" as Validation
+    component "images.py" as Images
     component "demo.py" as Demo
-    component "images.py" as Imagens
   }
   package "Persistência" {
     component "repository.py" as Repo
-    component "database.py\nschema.sql" as BD
-    component "migrations.py" as Migracoes
+    component "database.py" as Database
+    component "migrations.py\nschema.sql" as Migration
   }
 }
-database "instance/loja.sqlite3" as SQLite
-folder "instance/imagens/" as Ficheiros
-Pessoa --> Rotas : HTTP
-Rotas --> HTML : renderização
-Rotas --> Sessao : sessão e permissões
-Rotas --> Servicos
-Rotas --> Contas
-Rotas --> Imagens : identificação do ficheiro
-Operador --> CLI : comandos Flask
-Operador --> BD : init-db (comando Flask)
-Operador --> Migracoes : migração com caminho explícito
-CLI --> Contas
+database "SQLite v1\ninstance/loja.sqlite3" as SQLite
+folder "instance/imagens/" as Files
+User --> Routes : HTTP
+Routes --> Auth : autenticação/perfis
+Routes --> UI : HTML/CSS/JS
+Routes --> Service
+Routes --> Accounts
+Service --> Validation
+Service --> Repo
+Service --> Database : transações
+Accounts --> Repo
+Repo --> Database
+Database --> SQLite
+Routes --> Images
+Images --> Files
+Operator --> CLI : seed-demo/create-root
+Operator --> Migration : migração explícita
 CLI --> Demo
-Sessao --> Contas
-Servicos --> Validacao
-Servicos --> Contas
-Servicos --> Imagens
-Contas --> Validacao
-Servicos --> Repo
-Contas --> Repo
+CLI --> Accounts
 Demo --> Repo
-Servicos --> BD : transações
-Contas --> BD : transações
-Demo --> BD : transação
-Repo --> BD
-BD --> SQLite
-BD --> Migracoes : instalação nova
-Migracoes --> SQLite : atualização do esquema
-Imagens --> Ficheiros : guardar imagens
-Rotas --> Ficheiros : servir imagens
+Migration --> SQLite
 @enduml

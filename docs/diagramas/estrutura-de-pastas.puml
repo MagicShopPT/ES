@@ -1,0 +1,30 @@
+@startuml
+title Premodern Portugal | Estrutura de pastas
+
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #F7F7F7
+  BorderColor #6E8FA8
+  RoundCorner 8
+}
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1.2
+
+rectangle "ES/" as ES
+rectangle "loja/" as LOJA
+rectangle "docs/diagramas/ · docs/testes/" as DOCS
+rectangle "tests/" as TESTS
+rectangle "app.py · config.py\nREADME.md · requirements.txt" as ROOTFILES
+
+rectangle "routes.py · admin_routes.py\nservices.py · repository.py\ndatabase.py · migrations.py\naccounts.py · auth.py" as LOJAFILES
+rectangle "templates/ · static/" as LOJAWEB
+
+ES --> LOJA
+ES --> DOCS
+ES --> TESTS
+ES --> ROOTFILES
+
+LOJA --> LOJAFILES
+LOJA --> LOJAWEB
+@enduml

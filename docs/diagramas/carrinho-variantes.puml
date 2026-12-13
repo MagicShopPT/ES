@@ -1,0 +1,32 @@
+@startuml
+title Premodern Portugal — Adição sucessiva de variantes ao carrinho (UC03)
+autonumber
+actor "Visitante ou Comprador" as Pessoa
+participant "Ficha de produto\nproduto.html" as UI
+participant "routes.py\nadd_to_cart()" as Rota
+participant "services.py" as Servico
+participant "Sessão Flask\nvariant_cart" as Sessao
+Pessoa -> UI : selecionar variante M/Preta e quantidade 2
+UI -> Rota : POST /carrinho/adicionar/{produto}\nvariante_id, quantidade, CSRF
+Rota -> Servico : add_product_to_cart(...)
+Servico -> Servico : validar variante ativa, quantidade e stock
+alt Válida
+ Servico --> Rota : carrinho atualizado por variante_id
+ Rota -> Sessao : guardar variant_cart
+ Rota --> Pessoa : HTTP 303 -> mesma ficha (filtros preservados)
+ Pessoa -> UI : escolher variante L/Preta e quantidade 1
+ UI -> Rota : novo POST /carrinho/adicionar/{produto}
+ Rota -> Servico : add_product_to_cart(...)
+ Servico --> Rota : carrinho com M:2 e L:1
+ Rota -> Sessao : guardar linhas distintas
+ Rota --> Pessoa : HTTP 303 -> mesma ficha
+ Pessoa -> UI : clicar em «Ver carrinho»
+ UI --> Pessoa : 2 linhas / 3 unidades (preço comum)
+else Stock insuficiente / variante inválida
+ Rota --> Pessoa : HTTP 422 -> ficha com mensagem de erro
+end
+note over Rota, Sessao
+  POST/Redirect/GET evita repetir adição
+  ao atualizar a ficha de produto.
+end note
+@enduml
